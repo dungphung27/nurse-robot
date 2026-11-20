@@ -1,0 +1,22 @@
+<?xml version="1.0"?>
+<package format="3">
+  <name>mecanum_bringup</name>
+  <version>0.0.1</version>
+  <description>Launch files gop cac package con de chay robot mecanum (that va sim)</description>
+  <maintainer email="you@example.com">dungphung</maintainer>
+  <license>Apache-2.0</license>
+
+  <buildtool_depend>ament_cmake</buildtool_depend>
+
+  <exec_depend>mecanum_description</exec_depend>
+  <exec_depend>mecanum_driver_bridge</exec_depend>
+  <exec_depend>mecanum_gazebo</exec_depend>
+  <exec_depend>robot_state_publisher</exec_depend>
+  <exec_depend>rviz2</exec_depend>
+  <exec_depend>rplidar_ros</exec_depend>
+  <exec_depend>slam_toolbox</exec_depend>
+
+  <export>
+    <build_type>ament_cmake</build_type>
+  </export>
+</package>

@@ -1,0 +1,34 @@
+# ROS 2
+build/
+install/
+log/
+
+# Python
+__pycache__/
+*.pyc
+.pytest_cache/
+
+# Backup
+*.backup
+*.backup_*
+*.bak
+*.bak_*
+
+# Temporary
+*.tmp
+*.log
+
+# IDE
+.vscode/
+.idea/
+
+# Secrets
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# OS
+.DS_Store
+Thumbs.db
