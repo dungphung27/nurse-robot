@@ -1,47 +1,56 @@
 #!/usr/bin/env python3
-"""Gazebo Classic AWS Hospital World + verified Mecanum robot (ROS 2 Humble).
+"""Hospital World + mecanum robot, entirely sourced from mecanum_simulation.
 
-Source AWS hospital assets are not included in this archive. The model paths
-can come from the already-downloaded ~/Downloads/d_hospital_world or from a
-vendored copy imported into mecanum_simulation/models.
+Gazebo Classic 11 / ROS 2 Humble. All hospital models must be copied into
+mecanum_simulation/models/hospital; no external Downloads fallback.
 """
+import json
 import os
 from pathlib import Path
+
 from ament_index_python.packages import get_package_share_directory
 from launch import LaunchDescription
-from launch.actions import DeclareLaunchArgument, IncludeLaunchDescription, OpaqueFunction, SetEnvironmentVariable
+from launch.actions import (
+    DeclareLaunchArgument,
+    IncludeLaunchDescription,
+    OpaqueFunction,
+    SetEnvironmentVariable,
+)
 from launch.launch_description_sources import PythonLaunchDescriptionSource
 from launch.substitutions import LaunchConfiguration
 
 
-def _setup(context, *args, **kwargs):
+def setup(context, *args, **kwargs):
     pkg = Path(get_package_share_directory('mecanum_simulation'))
-    external = Path(LaunchConfiguration('hospital_source').perform(context)).expanduser()
-    bundled_world = pkg / 'worlds' / 'hospital.world'
-    external_world = external / 'worlds' / 'hospital.world'
-    requested_world = LaunchConfiguration('world').perform(context).strip()
-    world = Path(requested_world).expanduser() if requested_world else (
-        bundled_world if bundled_world.is_file() else external_world
-    )
+    world_name = LaunchConfiguration('world').perform(context).strip()
+    if Path(world_name).name != world_name or not world_name.endswith('.world'):
+        raise RuntimeError('world must be a .world filename within mecanum_simulation/worlds/')
+    world = pkg / 'worlds' / world_name
+    model_root = pkg / 'models' / 'hospital'
+    manifest = model_root / 'ASSET_MANIFEST.json'
+
     if not world.is_file():
+        raise FileNotFoundError(f'Bundled world not found: {world}')
+    if not manifest.is_file():
         raise FileNotFoundError(
-            f'Cannot locate Hospital World: {world}. '
-            'Run scripts/simulation/import_hospital_assets.py or set hospital_source:=PATH.'
+            f'Hospital models not bundled: {manifest}. Run the repository import_hospital_assets.py '
+            'once with --source pointing to the downloaded AWS checkout, then rebuild.'
         )
+    names = json.loads(manifest.read_text(encoding='utf-8')).get('models', [])
+    missing = [n for n in names if not (model_root / n / 'model.sdf').is_file()]
+    linked = [n for n in names if (model_root / n).is_symlink()]
+    if missing or linked:
+        raise RuntimeError(f'Incomplete hospital models in package; missing={missing}, symlinks={linked}')
 
-    bundled_models = pkg / 'models'
-    # A source install + external copy both work; existence is checked to avoid
-    # silent empty scenes caused by missing model:// resources.
-    dirs = [bundled_models, external / 'models', external / 'fuel_models']
-    dirs = [str(d) for d in dirs if d.is_dir()]
-    if not dirs:
-        raise RuntimeError('No hospital model directories available. Import/download AWS assets first.')
     existing = os.environ.get('GAZEBO_MODEL_PATH', '')
-    model_path = os.pathsep.join([*dirs, *([existing] if existing else [])])
-
-    base = pkg / 'launch' / 'world_base.launch.py'
+    # Only in-project model directories are needed for hospital assets.
+    # Existing Gazebo/system search paths are preserved for standard models.
+    paths = [str(model_root), str(pkg / 'models')]
+    if existing:
+        paths.append(existing)
+    base = pkg / 'launch/world_base.launch.py'
     return [
-        SetEnvironmentVariable('GAZEBO_MODEL_PATH', model_path),
+        SetEnvironmentVariable('GAZEBO_MODEL_PATH', os.pathsep.join(paths)),
         IncludeLaunchDescription(
             PythonLaunchDescriptionSource(str(base)),
             launch_arguments={
@@ -62,18 +71,16 @@ def _setup(context, *args, **kwargs):
 
 def generate_launch_description():
     return LaunchDescription([
-        DeclareLaunchArgument('hospital_source', default_value=str(Path.home() / 'Downloads/d_hospital_world')),
-        DeclareLaunchArgument('world', default_value='', description='Optional absolute hospital .world path'),
+        DeclareLaunchArgument('world', default_value='hospital.world',
+                              description='Name of a bundled .world in mecanum_simulation/worlds'),
         DeclareLaunchArgument('rviz', default_value='true'),
         DeclareLaunchArgument('spawn_robot', default_value='true'),
         DeclareLaunchArgument('use_relay', default_value='true'),
-        # Verified working manual spawn pose provided by the user.
-        # Change these values if furniture blocks the same coordinates.
         DeclareLaunchArgument('x', default_value='0.0'),
         DeclareLaunchArgument('y', default_value='2.0'),
         DeclareLaunchArgument('z', default_value='0.25'),
         DeclareLaunchArgument('yaw', default_value='0.0'),
         DeclareLaunchArgument('spawn_delay', default_value='5.0'),
         DeclareLaunchArgument('spawn_timeout', default_value='120.0'),
-        OpaqueFunction(function=_setup),
+        OpaqueFunction(function=setup),
     ])
