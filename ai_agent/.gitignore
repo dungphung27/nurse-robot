@@ -1,0 +1,16 @@
+__pycache__/
+*.py[cod]
+logs/
+*.log
+.venv/
+venv/
+.env
+.env.*
+*.onnx
+*.onnx.data
+*.bin
+*.gguf
+*.wav
+*.pcm
+*.db
+aec_test/

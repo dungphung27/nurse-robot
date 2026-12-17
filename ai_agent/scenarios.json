@@ -1,0 +1,21 @@
+{
+  "locations": [
+    {"id":"corridor_01","name":"Hành lang","aliases":["hành lang"],"floor":1,"pose":[0,2,0]},
+    {"id":"nurse_station","name":"Phòng điều dưỡng","aliases":["quầy y tá","phòng trực","quầy điều dưỡng","phòng y tá"],"floor":1,"pose":[2,4,1.57]},
+    {"id":"room_101","name":"Phòng 101","aliases":["101"],"floor":1,"pose":[3,1,0]},
+    {"id":"room_103","name":"Phòng 103","aliases":["103"],"floor":1,"pose":[8,4,0]},
+    {"id":"supply_room","name":"Phòng vật tư","aliases":["kho vật tư","kho"],"floor":1,"pose":[2,8,0]},
+    {"id":"dock_01","name":"Trạm sạc","aliases":["dock","đế sạc","về sạc"],"floor":1,"pose":[0,0,0]}
+  ],
+  "objects": [
+    {"id":"box_01","name":"Hộp vật tư","aliases":["hộp vật tư màu đỏ","hộp đỏ","hộp vật tư"],"color":"đỏ","last_known_location":"nurse_station","verified_currently":false},
+    {"id":"box_02","name":"Hộp màu xanh","aliases":["hộp xanh","hộp màu xanh"],"color":"xanh","last_known_location":"supply_room","verified_currently":false}
+  ],
+  "state": {
+    "mode":"OPERATIONAL","location_id":"corridor_01","battery_percent":85,
+    "minimum_mission_battery_percent":20,"motion_allowed":true,
+    "localization_valid":true,"navigation_ready":true,"arm_ready":true,
+    "gripper_state":"EMPTY","holding_object":null,"active_mission":null,
+    "emergency_stop":false
+  }
+}

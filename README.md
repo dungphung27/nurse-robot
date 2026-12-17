@@ -1651,3 +1651,7 @@ Log JSON/JSONL bao gồm API_INPUT, API_OUTPUT, TOOL_RESULT, MISSION_MANAGER, FI
 **Thứ tự V3 cho người mới:** cài/build → Gazebo V3 → RViz2/TF/scan → SLAM (nếu chưa có map) → export PGM/YAML → Localization → Nav2/Voxel → Semantic Mapping → AI Agent + ROS Skills.
 
 Không cần chạy RTAB-Map khi đã chuyển qua Navigation với bản đồ tĩnh. Không kết nối LLM prototype trực tiếp tới phần cứng khi chưa có bộ kiểm soát nhiệm vụ, kiểm tra trạng thái thực tế và các cơ chế an toàn.
+
+## AI Agent và điều khiển bằng giọng nói
+
+Xem [tài liệu AI Agent & Voice Navigation](ai_agent/README.md) để biết kiến trúc, cách khởi chạy và kiểm thử.

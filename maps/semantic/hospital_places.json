@@ -1,0 +1,442 @@
+{
+  "schema_version": 1,
+  "map": {
+    "map_id": "hospital_final",
+    "yaml": "hospital_final.yaml",
+    "frame_id": "map",
+    "resolution": 0.05,
+    "origin": [
+      -13.0447,
+      -35.5203,
+      0.0
+    ],
+    "width": 520,
+    "height": 1163,
+    "sha256": "e7f146b520f688cbc462f2e942e16301e484ad24edd277dd34e5c389d04a21d2"
+  },
+  "locations": [
+    {
+      "id": "stairs_01",
+      "name": "Cầu thang 1",
+      "aliases": [
+        "cầu thang số 1",
+        "cầu thang một",
+        "thang bộ 1",
+        "cau thang 1",
+        "thang bo 1"
+      ],
+      "floor": "1",
+      "type": "stairs",
+      "frame_id": "map",
+      "pose": {
+        "x": -4.9697,
+        "y": 20.2047,
+        "yaw": -3.032982
+      },
+      "pose_verified": false
+    },
+    {
+      "id": "stairs_02",
+      "name": "Cầu thang 2",
+      "aliases": [
+        "cầu thang số 2",
+        "cầu thang hai",
+        "thang bộ 2",
+        "cau thang 2",
+        "thang bo 2"
+      ],
+      "floor": "1",
+      "type": "stairs",
+      "frame_id": "map",
+      "pose": {
+        "x": 4.5303,
+        "y": 20.0547,
+        "yaw": -0.017334
+      },
+      "pose_verified": false
+    },
+    {
+      "id": "elevator_01",
+      "name": "Thang máy",
+      "aliases": [
+        "thang máy",
+        "cửa thang máy",
+        "khu thang máy",
+        "thang may"
+      ],
+      "floor": "1",
+      "type": "elevator",
+      "frame_id": "map",
+      "pose": {
+        "x": 0.2803,
+        "y": 17.0047,
+        "yaw": 1.670888
+      },
+      "pose_verified": false
+    },
+    {
+      "id": "reception",
+      "name": "Khu lễ tân",
+      "aliases": [
+        "lễ tân",
+        "quầy lễ tân",
+        "bàn lễ tân",
+        "quầy tiếp tân",
+        "quầy tiếp đón",
+        "le tan",
+        "khu le tan"
+      ],
+      "floor": "1",
+      "type": "reception",
+      "frame_id": "map",
+      "pose": {
+        "x": -2.2197,
+        "y": 7.3047,
+        "yaw": -0.933486
+      },
+      "pose_verified": false
+    },
+    {
+      "id": "room_101",
+      "name": "Phòng 101",
+      "aliases": [
+        "101",
+        "phòng số 101",
+        "phòng một không một",
+        "phong 101"
+      ],
+      "floor": "1",
+      "type": "room",
+      "frame_id": "map",
+      "pose": {
+        "x": -7.9697,
+        "y": 15.1547,
+        "yaw": 3.130634
+      },
+      "pose_verified": false
+    },
+    {
+      "id": "room_102",
+      "name": "Phòng 102",
+      "aliases": [
+        "102",
+        "phòng số 102",
+        "phòng một không hai",
+        "phong 102"
+      ],
+      "floor": "1",
+      "type": "room",
+      "frame_id": "map",
+      "pose": {
+        "x": -10.2697,
+        "y": 10.3547,
+        "yaw": -3.093349
+      },
+      "pose_verified": false
+    },
+    {
+      "id": "room_103",
+      "name": "Phòng 103",
+      "aliases": [
+        "103",
+        "phòng số 103",
+        "phòng một không ba",
+        "phong 103"
+      ],
+      "floor": "1",
+      "type": "room",
+      "frame_id": "map",
+      "pose": {
+        "x": -10.4697,
+        "y": 5.9047,
+        "yaw": 1.688741
+      },
+      "pose_verified": false
+    },
+    {
+      "id": "room_104",
+      "name": "Phòng 104",
+      "aliases": [
+        "104",
+        "phòng số 104",
+        "phòng một không bốn",
+        "phong 104"
+      ],
+      "floor": "1",
+      "type": "room",
+      "frame_id": "map",
+      "pose": {
+        "x": -8.9197,
+        "y": 0.3047,
+        "yaw": 3.121743
+      },
+      "pose_verified": false
+    },
+    {
+      "id": "room_105",
+      "name": "Phòng 105",
+      "aliases": [
+        "105",
+        "phòng số 105",
+        "phòng một không năm",
+        "phong 105"
+      ],
+      "floor": "1",
+      "type": "room",
+      "frame_id": "map",
+      "pose": {
+        "x": -8.3697,
+        "y": -16.0953,
+        "yaw": 3.092363
+      },
+      "pose_verified": false
+    },
+    {
+      "id": "room_106",
+      "name": "Phòng 106",
+      "aliases": [
+        "106",
+        "phòng số 106",
+        "phòng một không sáu",
+        "phong 106"
+      ],
+      "floor": "1",
+      "type": "room",
+      "frame_id": "map",
+      "pose": {
+        "x": -8.1697,
+        "y": -29.9453,
+        "yaw": 3.100902
+      },
+      "pose_verified": false
+    },
+    {
+      "id": "room_107",
+      "name": "Phòng 107",
+      "aliases": [
+        "107",
+        "phòng số 107",
+        "phòng một không bảy",
+        "phong 107"
+      ],
+      "floor": "1",
+      "type": "room",
+      "frame_id": "map",
+      "pose": {
+        "x": 4.6303,
+        "y": -27.5953,
+        "yaw": -1.585534
+      },
+      "pose_verified": false
+    },
+    {
+      "id": "room_108",
+      "name": "Phòng 108",
+      "aliases": [
+        "108",
+        "phòng số 108",
+        "phòng một không tám",
+        "phong 108"
+      ],
+      "floor": "1",
+      "type": "room",
+      "frame_id": "map",
+      "pose": {
+        "x": 7.9303,
+        "y": -18.2953,
+        "yaw": 0.016915
+      },
+      "pose_verified": false
+    },
+    {
+      "id": "room_109",
+      "name": "Phòng 109",
+      "aliases": [
+        "109",
+        "phòng số 109",
+        "phòng một không chín",
+        "phong 109"
+      ],
+      "floor": "1",
+      "type": "room",
+      "frame_id": "map",
+      "pose": {
+        "x": 7.3803,
+        "y": -3.5453,
+        "yaw": -0.073327
+      },
+      "pose_verified": false
+    },
+    {
+      "id": "room_110",
+      "name": "Phòng 110",
+      "aliases": [
+        "110",
+        "phòng số 110",
+        "phòng một một không",
+        "phong 110"
+      ],
+      "floor": "1",
+      "type": "room",
+      "frame_id": "map",
+      "pose": {
+        "x": 10.5803,
+        "y": 5.5047,
+        "yaw": 1.639337
+      },
+      "pose_verified": false
+    },
+    {
+      "id": "room_111",
+      "name": "Phòng 111",
+      "aliases": [
+        "111",
+        "phòng số 111",
+        "phòng một một một",
+        "phong 111"
+      ],
+      "floor": "1",
+      "type": "room",
+      "frame_id": "map",
+      "pose": {
+        "x": 10.8303,
+        "y": 10.4547,
+        "yaw": -1.64393
+      },
+      "pose_verified": false
+    },
+    {
+      "id": "room_112",
+      "name": "Phòng 112",
+      "aliases": [
+        "112",
+        "phòng số 112",
+        "phòng một một hai",
+        "phong 112"
+      ],
+      "floor": "1",
+      "type": "room",
+      "frame_id": "map",
+      "pose": {
+        "x": 8.3303,
+        "y": 15.0547,
+        "yaw": 0.090481
+      },
+      "pose_verified": false
+    },
+    {
+      "id": "room_113",
+      "name": "Phòng 113",
+      "aliases": [
+        "113",
+        "phòng số 113",
+        "phòng một một ba",
+        "phong 113"
+      ],
+      "floor": "1",
+      "type": "room",
+      "frame_id": "map",
+      "pose": {
+        "x": -1.2197,
+        "y": -3.9953,
+        "yaw": -1.463696
+      },
+      "pose_verified": false
+    },
+    {
+      "id": "room_114",
+      "name": "Phòng 114",
+      "aliases": [
+        "114",
+        "phòng số 114",
+        "phòng một một bốn",
+        "phong 114"
+      ],
+      "floor": "1",
+      "type": "room",
+      "frame_id": "map",
+      "pose": {
+        "x": 1.2303,
+        "y": -3.8953,
+        "yaw": -1.478616
+      },
+      "pose_verified": false
+    },
+    {
+      "id": "room_115",
+      "name": "Phòng 115",
+      "aliases": [
+        "115",
+        "phòng số 115",
+        "phòng một một năm",
+        "phong 115"
+      ],
+      "floor": "1",
+      "type": "room",
+      "frame_id": "map",
+      "pose": {
+        "x": -1.5197,
+        "y": -11.7453,
+        "yaw": -3.10212
+      },
+      "pose_verified": false
+    },
+    {
+      "id": "room_116",
+      "name": "Phòng 116",
+      "aliases": [
+        "116",
+        "phòng số 116",
+        "phòng một một sáu",
+        "phong 116"
+      ],
+      "floor": "1",
+      "type": "room",
+      "frame_id": "map",
+      "pose": {
+        "x": 1.4803,
+        "y": -11.7453,
+        "yaw": -0.099203
+      },
+      "pose_verified": false
+    },
+    {
+      "id": "room_117",
+      "name": "Phòng 117",
+      "aliases": [
+        "117",
+        "phòng số 117",
+        "phòng một một bảy",
+        "phong 117"
+      ],
+      "floor": "1",
+      "type": "room",
+      "frame_id": "map",
+      "pose": {
+        "x": -2.7697,
+        "y": -17.1453,
+        "yaw": -1.435485
+      },
+      "pose_verified": false
+    },
+    {
+      "id": "room_118",
+      "name": "Phòng 118",
+      "aliases": [
+        "118",
+        "phòng số 118",
+        "phòng một một tám",
+        "phong 118"
+      ],
+      "floor": "1",
+      "type": "room",
+      "frame_id": "map",
+      "pose": {
+        "x": 2.0303,
+        "y": -19.2453,
+        "yaw": -1.507302
+      },
+      "pose_verified": false
+    }
+  ]
+}
