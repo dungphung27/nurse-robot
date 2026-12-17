@@ -1,0 +1,36 @@
+<?xml version="1.0"?>
+
+<robot xmlns:xacro="http://www.ros.org/wiki/xacro">
+
+    <link name="dock_camera_link">
+        <visual>
+            <origin xyz="0 0 0" rpy="0 0 0"/>
+            <geometry>
+                <mesh filename="package://nurse_robot_description/meshes/visual/dock_camera.stl"
+                      scale="0.001 0.001 0.001"/>
+            </geometry>
+            <material name="dock_camera_black">
+                <color rgba="0.15 0.15 0.18 1"/>
+            </material>
+        </visual>
+    </link>
+
+    <!-- Mounting joint -->
+    <joint name="dock_camera_joint" type="fixed">
+        <parent link="base_link"/>
+        <child link="dock_camera_link"/>
+        <origin xyz="0.171236 0.024630 -0.009584"
+                rpy="0 0 0"/>
+    </joint>
+
+    <!-- Optical frame -->
+    <link name="dock_camera_optical_frame"/>
+
+    <joint name="dock_camera_optical_joint" type="fixed">
+        <parent link="dock_camera_link"/>
+        <child link="dock_camera_optical_frame"/>
+        <origin xyz="0.0155 0 0"
+                rpy="-1.57079632679 0 -1.57079632679"/>
+    </joint>
+
+</robot>

@@ -1,0 +1,15 @@
+<?xml version="1.0"?>
+<package format="3">
+  <name>leap_stereo_camera</name>
+  <version>0.1.0</version>
+  <description>Leap Motion V1 infrared stereo image receiver, calibrated depth and PointCloud2 for ROS2 Humble</description>
+  <maintainer email="unknown@example.invalid">mecanum-robot project maintainer</maintainer>
+  <license>MIT</license>
+  <buildtool_depend>ament_cmake</buildtool_depend>
+  <exec_depend>rclpy</exec_depend>
+  <exec_depend>sensor_msgs</exec_depend>
+  <exec_depend>std_msgs</exec_depend>
+  <exec_depend>launch</exec_depend>
+  <exec_depend>launch_ros</exec_depend>
+  <export><build_type>ament_cmake</build_type></export>
+</package>

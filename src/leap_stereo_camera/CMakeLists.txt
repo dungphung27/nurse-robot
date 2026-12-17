@@ -1,0 +1,7 @@
+cmake_minimum_required(VERSION 3.8)
+project(leap_stereo_camera)
+find_package(ament_cmake REQUIRED)
+install(PROGRAMS scripts/leap_ros_receiver.py DESTINATION lib/${PROJECT_NAME})
+install(FILES scripts/stereo_core.py DESTINATION lib/${PROJECT_NAME})
+install(DIRECTORY launch config tools DESTINATION share/${PROJECT_NAME})
+ament_package()

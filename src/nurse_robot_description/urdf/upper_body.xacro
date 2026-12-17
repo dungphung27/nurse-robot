@@ -1,0 +1,130 @@
+<?xml version="1.0"?>
+<robot xmlns:xacro="http://www.ros.org/wiki/xacro">
+
+  <xacro:macro name="nurse_mesh_link" params="name mesh">
+    <link name="${name}">
+      <visual>
+        <origin xyz="0 0 0" rpy="0 0 0"/>
+        <geometry>
+          <mesh filename="package://nurse_robot_description/meshes/visual/${mesh}.stl"
+                scale="0.001 0.001 0.001"/>
+        </geometry>
+        <material name="nurse_grey">
+          <color rgba="0.72 0.74 0.76 1"/>
+        </material>
+      </visual>
+    </link>
+  </xacro:macro>
+
+  <xacro:macro name="nurse_upper" params="parent body_z">
+
+    <!-- Robot body -->
+    <xacro:nurse_mesh_link name="body_link" mesh="body"/>
+
+    <joint name="body_joint" type="fixed">
+      <parent link="${parent}"/>
+      <child link="body_link"/>
+      <origin xyz="0 0 ${body_z}" rpy="0 0 0"/>
+    </joint>
+
+    <!-- Upper drawer -->
+    <xacro:nurse_mesh_link
+        name="upper_drawer_link" mesh="upper_drawer"/>
+
+    <joint name="upper_drawer_joint" type="prismatic">
+      <parent link="body_link"/>
+      <child link="upper_drawer_link"/>
+      <origin xyz="-0.214522 -0.140370 0.770" rpy="0 0 0"/>
+      <axis xyz="1 0 0"/>
+      <limit lower="0" upper="0.330" effort="100" velocity="0.1"/>
+    </joint>
+
+    <!-- Left door -->
+    <xacro:nurse_mesh_link
+        name="lower_left_door_link" mesh="lower_left_door"/>
+
+    <joint name="lower_left_door_joint" type="revolute">
+      <parent link="body_link"/>
+      <child link="lower_left_door_link"/>
+      <origin xyz="0.187736 0.225996 0.352" rpy="0 0 0"/>
+      <axis xyz="0 0 1"/>
+      <limit lower="0" upper="1.919862" effort="10" velocity="1"/>
+    </joint>
+
+    <!-- Right door -->
+    <xacro:nurse_mesh_link
+        name="lower_right_door_link" mesh="lower_right_door"/>
+
+    <joint name="lower_right_door_joint" type="revolute">
+      <parent link="body_link"/>
+      <child link="lower_right_door_link"/>
+      <origin xyz="0.187736 -0.176737 0.352" rpy="0 0 0"/>
+      <axis xyz="0 0 -1"/>
+      <limit lower="0" upper="1.919862" effort="10" velocity="1"/>
+    </joint>
+
+    <!-- Fixed lift column -->
+    <xacro:nurse_mesh_link
+        name="lift_column_link" mesh="lift_column"/>
+
+    <joint name="lift_column_joint" type="fixed">
+      <parent link="body_link"/>
+      <child link="lift_column_link"/>
+      <origin xyz="0 0 0" rpy="0 0 0"/>
+    </joint>
+
+    <!-- Lift carriage -->
+    <xacro:nurse_mesh_link
+        name="lift_carriage_link" mesh="lift_carriage"/>
+
+    <joint name="arm_lift_joint" type="prismatic">
+      <parent link="lift_column_link"/>
+      <child link="lift_carriage_link"/>
+      <origin xyz="0.139736 -0.254737 0.700" rpy="0 0 0"/>
+      <axis xyz="0 0 1"/>
+      <limit lower="0" upper="0.600" effort="200" velocity="0.1"/>
+    </joint>
+
+    <!-- Arm mounting frame -->
+    <link name="arm_mount_link"/>
+
+    <joint name="arm_mount_joint" type="fixed">
+      <parent link="lift_carriage_link"/>
+      <child link="arm_mount_link"/>
+      <origin xyz="0.070 0 0" rpy="0 0 0"/>
+    </joint>
+
+    <!-- Head -->
+    <xacro:nurse_mesh_link name="head_link" mesh="head"/>
+
+    <joint name="head_joint" type="fixed">
+      <parent link="body_link"/>
+      <child link="head_link"/>
+      <origin xyz="-0.035 0.065 1.003" rpy="0 0 0"/>
+    </joint>
+
+    <!-- RealSense D435 -->
+    <xacro:nurse_mesh_link name="d435_link" mesh="d435"/>
+
+    <joint name="d435_tilt_joint" type="revolute">
+      <parent link="head_link"/>
+      <child link="d435_link"/>
+      <origin xyz="0 0 0.365" rpy="0 0 0"/>
+      <axis xyz="0 1 0"/>
+      <limit lower="-0.174533" upper="0.785398"
+             effort="2" velocity="1"/>
+    </joint>
+
+    <!-- C1001 radar -->
+    <xacro:nurse_mesh_link name="c1001_link" mesh="c1001"/>
+
+    <joint name="c1001_joint" type="fixed">
+      <parent link="head_link"/>
+      <child link="c1001_link"/>
+      <origin xyz="0.219736 -0.040370 0.028"
+              rpy="0 0.349066 0"/>
+    </joint>
+
+  </xacro:macro>
+
+</robot>

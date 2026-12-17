@@ -1,0 +1,13 @@
+<?xml version="1.0"?>
+<robot xmlns:xacro="http://www.ros.org/wiki/xacro">
+
+    <link name="d435_optical_frame"/>
+
+    <joint name="d435_optical_joint" type="fixed">
+        <parent link="d435_link"/>
+        <child link="d435_optical_frame"/>
+        <origin xyz="0.014 0 0"
+                rpy="-1.57079632679 0 -1.57079632679"/>
+    </joint>
+
+</robot>

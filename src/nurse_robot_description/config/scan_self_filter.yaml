@@ -1,0 +1,30 @@
+scan_to_scan_filter_chain:
+  ros__parameters:
+    filter1:
+      name: self_mask_1
+      type: laser_filters/LaserScanAngularBoundsFilterInPlace
+      params:
+        lower_angle: -2.4677671846
+        upper_angle: -2.3452539239
+        replace_with_nan: true
+    filter2:
+      name: self_mask_2
+      type: laser_filters/LaserScanAngularBoundsFilterInPlace
+      params:
+        lower_angle: -0.8050872181
+        upper_angle: -0.6650720630
+        replace_with_nan: true
+    filter3:
+      name: self_mask_3
+      type: laser_filters/LaserScanAngularBoundsFilterInPlace
+      params:
+        lower_angle: 0.6825738046
+        upper_angle: 0.8225889597
+        replace_with_nan: true
+    filter4:
+      name: self_mask_4
+      type: laser_filters/LaserScanAngularBoundsFilterInPlace
+      params:
+        lower_angle: 2.3277518768
+        upper_angle: 2.4677670319
+        replace_with_nan: true

@@ -32,3 +32,67 @@ __pycache__/
 # OS
 .DS_Store
 Thumbs.db
+
+# ROS2
+/build/
+/install/
+/log/
+
+# Python environment
+.venv*/
+__pycache__/
+*.pyc
+
+# Raw datasets and backups
+/datasets/
+/nurse_v3_backups/
+
+# RTAB-Map databases
+*.db
+*.db-wal
+*.db-shm
+*.db-journal
+*.bag
+*.mcap
+
+# Credentials
+.env
+.env.*
+*.pem
+*.key
+
+# External dependency repositories (manage separately)
+/third_party/leap-motion-linux-revival/
+/third_party/leapc-python-bindings/
+
+# ROS2
+/build/
+/install/
+/log/
+
+# Python environment
+.venv*/
+__pycache__/
+*.pyc
+
+# Raw datasets and backups
+/datasets/
+/nurse_v3_backups/
+
+# RTAB-Map databases
+*.db
+*.db-wal
+*.db-shm
+*.db-journal
+*.bag
+*.mcap
+
+# Credentials
+.env
+.env.*
+*.pem
+*.key
+
+# External dependency repositories (manage separately)
+/third_party/leap-motion-linux-revival/
+/third_party/leapc-python-bindings/

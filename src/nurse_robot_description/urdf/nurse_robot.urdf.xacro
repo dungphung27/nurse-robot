@@ -1,0 +1,22 @@
+<?xml version="1.0"?>
+
+<robot name="nurse_robot_v3"
+       xmlns:xacro="http://www.ros.org/wiki/xacro">
+
+    <!-- Original mecanum base -->
+    <xacro:include filename="base_rviz.xacro"/>
+
+    <!-- Nurse Robot upper body -->
+    <xacro:include filename="upper_body.xacro"/>
+
+    <xacro:nurse_upper
+        parent="base_link"
+        body_z="-0.150084"/>
+
+    <!-- OpenManipulator-X -->
+    <xacro:include filename="manipulator.xacro"/>
+
+    <xacro:include filename="dock_camera.xacro"/>
+
+    <xacro:include filename="d435_frames.xacro"/>
+</robot>
