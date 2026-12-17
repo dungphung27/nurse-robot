@@ -4,6 +4,12 @@ Tài liệu này mô tả và hướng dẫn vận hành tầng AI Agent của N
 kết nối yêu cầu tiếng Việt với Semantic Map Memory, ROS 2 Humble và Nav2.
 **Agent V4.2 + Voice Navigation V3.2** là phiên bản tích hợp hiện tại.
 
+Cập nhật: 18/12/2026. Gói `nurse_robot_ai_full.zip` chứa mã nguồn,
+script nhập model và tài liệu; chưa chứa trọng số thực tế, requirements.txt
+và manifest cho đến khi chạy `pack_voice_assets.py` trên laptop đã cài
+các mô hình. Sau khi nhập và kiểm thử, repository mới đủ tài nguyên
+để tái tạo môi trường audio từ requirements trên máy mới.
+
 > [!IMPORTANT]
 > Đây là bản thử nghiệm trong **Gazebo Classic, ROS_DOMAIN_ID=34,
 > ROS_LOCALHOST_ONLY=1**. Chưa phải phần mềm vận hành robot bệnh viện thật.
@@ -90,7 +96,7 @@ flowchart LR
     C <-->|JSON lines qua stdin/stdout| W
 ```
 
-Việc tách tiến trình cho phép tái sử dụng venv âm thanh đã cài sẵn,
+Việc tách tiến trình cho phép tạo lại venv âm thanh từ requirements.txt,
 không cài ROS 2 vào venv. ROS worker dùng Python hệ thống đã source
 ROS 2 và workspace; Ollama chạy như server độc lập tại
 `http://127.0.0.1:11434`. VoiceNavClient trao đổi các request có ID,
@@ -115,7 +121,17 @@ mecanum_robot_ws/
 │   ├── test_agent.py                  # Test mock cơ bản
 │   ├── test_voice_nav_bridge.py        # Test IPC và dialogue với ROS giả lập
 │   ├── run_text.sh                    # Source ROS, chạy live text agent
-│   ├── run_voice.sh                   # Source ROS, chạy audio bằng venv cũ
+│   ├── run_voice.sh                   # Source ROS, chạy audio bằng .venv nội bộ
+│   ├── pack_voice_assets.py           # Nhập model và source từ máy cũ (một lần)
+│   ├── setup_voice.sh                 # Tạo .venv và cài dependencies
+│   ├── requirements.txt               # Version pin xuất từ venv đang chạy tốt
+│   ├── voice_assets_manifest.json     # Kích thước + SHA-256 từng file
+│   ├── models/
+│   │   ├── zipformer/                 # encoder, decoder, joiner, tokens
+│   │   ├── vad/silero_vad.onnx
+│   │   └── tinyvoca/tiny-voca-v0.2.2.onnx
+│   ├── vendor/tiny-voca-vi/            # Source TinyVoca + metadata/giấy phép sẵn có
+│   ├── .venv/                         # Tạo từ requirements, không commit
 │   └── logs/                          # Tự tạo, không commit vào Git
 ├── tools/
 │   ├── semantic_map_editor.py
@@ -311,52 +327,84 @@ Không cần ChromaDB cho ngữ cảnh ngắn hạn này.
 Đã kiểm thử trước đây trên Ubuntu 22.04, ROS 2 Humble, Gazebo Classic
 và Ollama trên laptop. Cần workspace đã build và Nav2 đang hoạt động.
 
-**Không commit model, venv hoặc database SLAM lớn vào repo.** Các tài nguyên
-âm thanh sử dụng thư mục đã cài trước:
+**Phiên bản đầy đủ: model giọng nói nằm trong dự án, Ollama vẫn là dịch vụ
+độc lập.** Không sao chép venv, trọng số Qwen/Ollama hoặc database RTAB-Map.
 
-```text
-~/tinyvoca_ws/
-├── venv/bin/python
-├── tiny-voca-vi/
-│   ├── src/tiny_voca_vi/             # G2P và mã nguồn TinyVoca bên ngoài
-│   └── models/tiny-voca-v0.2.2.onnx
-└── models/silero_vad.onnx
+### 7.1 Nhập tài nguyên từ laptop hiện tại (chỉ một lần)
 
-~/zipformer_ws/model/
-├── encoder.int8.onnx
-├── decoder.onnx
-├── joiner.int8.onnx
-└── tokens.txt
-```
-
-Cần `numpy`, `onnxruntime`, `sounddevice`, `sherpa_onnx` và TinyVoca
-G2P trong môi trường audio đã kiểm thử. Phụ thuộc hệ thống gồm PulseAudio
-utils, Python/Pillow/PyYAML và ROS 2 Nav2. Nếu cài máy mới, chuẩn bị các
-dependency và model đúng phiên bản trước; bundle này không phân phối lại
-model hoặc mã nguồn bên thứ ba và không chứa venv/lockfile của máy cũ.
+Sau khi cài code bằng install_ai.sh, chạy trong workspace:
 
 ```bash
-sudo apt install -y pulseaudio-utils python3-pil python3-yaml
+cd ~/Projects/mecanum_robot_ws
+python3 ai_agent/pack_voice_assets.py
+python3 ai_agent/pack_voice_assets.py --verify
+du -sh ai_agent/models ai_agent/vendor
+```
+
+Lệnh lấy đúng các file đang dùng trong `~/zipformer_ws/model/`,
+`~/tinyvoca_ws/models/silero_vad.onnx`, TinyVoca source trong
+`~/tinyvoca_ws/tiny-voca-vi/src/` và
+`~/tinyvoca_ws/tiny-voca-vi/models/tiny-voca-v0.2.2.onnx`. Các file
+giấy phép, tài liệu, metadata và sidecar thông dụng hiện có được giữ lại.
+Nếu đã đổi đường dẫn, xem `python3 ai_agent/pack_voice_assets.py --help`.
+Script không tải model mới, không xóa workspace cũ và không ghi đè file
+đã có nội dung khác. Manifest xác minh dữ liệu copy bằng SHA-256 và kích
+thước, từ chối Git LFS pointer chưa được tải.
+
+`requirements.txt` được xuất từ `~/tinyvoca_ws/venv/bin/python` bằng
+`pip freeze --local`, giữ version pin của các package trong môi trường
+đó, gồm numpy, onnxruntime, sounddevice, sherpa-onnx và dependencies liên
+quan. TinyVoca được vendor nên bỏ pin của chính TinyVoca. Nếu gặp dependency
+cài từ URL hoặc thư mục máy cũ khác, script dừng để tránh xuất một file không
+portable hoặc vô tình đưa thông tin xác thực vào Git. Pin version tái tạo
+môi trường thử nghiệm, không phải wheel offline; cần internet/truy cập
+package index khi cài máy mới. Có thể còn package không dùng đến trong venv
+cũ; tối ưu dependencies sau khi kiểm thử trên máy mới.
+
+### 7.2 Cài môi trường mới từ repo
+
+Trên Ubuntu 22.04, ROS 2 Humble đã cài và workspace đã build:
+
+```bash
+sudo apt install -y python3-venv libportaudio2 pulseaudio-utils python3-pil python3-yaml
+cd ~/Projects/mecanum_robot_ws
+# Nếu lấy repo từ GitHub, cần tải các blob LFS trước:
+# git lfs pull
+bash ai_agent/setup_voice.sh
+```
+
+Script kiểm tra model thực tế và Python major/minor theo manifest, tạo
+`ai_agent/.venv`, cài requirements, chạy pip check và kiểm tra import
+TinyVoca/ZipFormer/VAD/TTS. Nếu Python của venv cũ khác Python hệ thống,
+đặt NURSE_SETUP_PYTHON tới interpreter cùng phiên bản. Đây là venv audio;
+ROS worker vẫn dùng /usr/bin/python3 độc lập.
+
+Kiểm thử riêng audio trước khi thử di chuyển:
+
+```bash
+ai_agent/.venv/bin/python ai_agent/voice_agent_v3_navigation.py --list-devices
+ai_agent/.venv/bin/python ai_agent/voice_agent_v3_navigation.py --audio-test
+ai_agent/.venv/bin/python ai_agent/voice_agent_v3_navigation.py --stt-only
+```
+
+Các thư mục cũ chỉ cần thiết khi nhập tài nguyên lần đầu. Mặc định khi
+chạy, code đọc model và TinyVoca source từ ai_agent/. Nếu cần kiểm thử
+model tùy chọn, vẫn có thể override NURSE_ASR_DIR, NURSE_VAD_MODEL,
+TINYVOCA_ROOT, NURSE_TTS_MODEL, NURSE_VOICE_PYTHON (xem --help).
+
+### 7.3 Ollama
+
+Không sao chép ~/.ollama, không đóng gói LLM Qwen vào repo. Dùng server
+Ollama đã cài như trước:
+
+```bash
 ollama list
-# Nếu model chưa được cài:
-ollama pull qwen3:4b-instruct-2507-q4_K_M
-# Kiểm tra API đang chạy:
 curl http://127.0.0.1:11434/api/version
+# Chỉ khi máy mới chưa có model:
+# ollama pull qwen3:4b-instruct-2507-q4_K_M
 ```
 
-Nếu Ollama chưa chạy, khởi động Ollama trên máy thử nghiệm trước khi chạy agent.
-Không chạy hai Ollama server trên cùng cổng.
-
-Đổi đường dẫn tài nguyên mà không sửa code:
-
-```bash
-export NURSE_VOICE_PYTHON="$HOME/tinyvoca_ws/venv/bin/python"
-export TINYVOCA_ROOT="$HOME/tinyvoca_ws/tiny-voca-vi"
-export NURSE_ASR_DIR="$HOME/zipformer_ws/model"
-export NURSE_VAD_MODEL="$HOME/tinyvoca_ws/models/silero_vad.onnx"
-# Tùy chọn nếu model TTS nằm ngoài TinyVoca root:
-# export NURSE_TTS_MODEL="/absolute/path/tiny-voca-v0.2.2.onnx"
-```
+Nếu Ollama chưa chạy, khởi động Ollama trước. Không chạy hai server cùng cổng.
 
 ## 8. Khởi chạy trên Gazebo
 
@@ -440,6 +488,7 @@ python3 ai_agent/qwen_navigation_agent.py --self-test
 (cd ai_agent && python3 -m unittest -q test_agent test_voice_nav_bridge)
 python3 tools/hospital_navigation_skill.py self-test
 python3 tools/semantic_map_editor.py --self-test
+(cd ai_agent && python3 -m unittest -q test_pack_voice_assets)
 ```
 
 Kết quả offline trên bundle: 44 ca scripted của Agent V4.2, 13 ca mock
@@ -481,34 +530,48 @@ Chỉ bật `--vad-dump-dir` có chủ đích để debug local audio.
 
 ## 11. Cập nhật repository nurse-robot
 
-Giữ remote hiện tại của workspace (không cần clone lại):
+Giữ remote hiện tại (không clone/force push). Kiểm tra quyền phân phối
+trọng số ZipFormer, Silero VAD, TinyVoca và source TinyVoca trước khi đưa
+lên GitHub; đừng xem việc có sẵn model trên máy là giấy phép phân phối.
+Giữ nguyên LICENSE/NOTICE và dẫn nguồn. Nếu thiếu quyền hoặc giấy phép
+chưa rõ, giữ asset tại chỗ đến khi xác minh. `ai_agent/.gitattributes`
+cấu hình Git LFS cho các file trọng số ONNX và sidecar; file tokens và
+metadata văn bản vẫn lưu Git thông thường. Kiểm tra dung lượng/quota LFS
+của tài khoản trước khi push.
 
 ```bash
 cd ~/Projects/mecanum_robot_ws
+python3 ai_agent/pack_voice_assets.py --verify
 git remote -v
 git status -sb
-```
-
-Kiểm tra `origin` trỏ đến `dungphung27/nurse-robot` và đang ở branch
-`main`. Sau khi kiểm thử, chỉ stage code và dữ liệu bản đồ nhỏ cần thiết:
-
-```bash
+sudo apt install -y git-lfs
+git lfs install --local
 git add ai_agent/ README.md tools/semantic_map_editor.py tools/hospital_navigation_skill.py
+# Chỉ force-add thư mục model đã xác minh và map 2D, nếu root .gitignore chặn:
+git add -f ai_agent/models/
 git add -f maps/rtabmap/hospital_final.yaml maps/rtabmap/hospital_final.pgm \
     maps/semantic/hospital_places.json
+git lfs ls-files
+git --no-pager diff --cached --stat
+git diff --cached --name-only
+```
 
-git --no-pager diff --cached --stat -- ai_agent/ README.md \
-    tools/semantic_map_editor.py tools/hospital_navigation_skill.py \
-    maps/rtabmap/hospital_final.yaml maps/rtabmap/hospital_final.pgm \
-    maps/semantic/hospital_places.json
+Kiểm tra chỉ có file cần thiết; không đưa .venv, Ollama weights, RTAB-Map
+database, log, audio thu âm hay build/install lên GitHub. Nếu model đã
+từng được stage như blob Git thông thường trước đó, kiểm tra
+`git lfs ls-files` và dùng `git add --renormalize ai_agent/models/`
+trước khi commit. Không tự viết lại lịch sử Git.
 
-git commit --only -m "Integrate Qwen AI agent and Vietnamese voice navigation" -- \
+```bash
+git commit --only -m "Integrate Nurse Robot AI agent and complete voice assets" -- \
     ai_agent/ README.md tools/semantic_map_editor.py tools/hospital_navigation_skill.py \
     maps/rtabmap/hospital_final.yaml maps/rtabmap/hospital_final.pgm \
     maps/semantic/hospital_places.json
 git push origin main
 ```
 
-Nếu remote từ chối vì diverged hoặc xác thực, xử lý thông báo Git trước.
-Không dùng `git push --force`; không stage toàn bộ workspace chứa DB
-SLAM, model AI, logs, dữ liệu audio, build/install hoặc venv.
+Khi clone/cập nhật trên máy khác, cài git-lfs, chạy `git lfs pull` để
+nhận trọng số thật, xác minh bằng manifest, sau đó tạo venv.
+GitHub lưu model LFS qua blob riêng; không cần cài lại workspace
+ZipFormer/TinyVoca cũ. Chỉ giữ bản đồ 2D và semantic JSON để chạy AMCL/Nav2.
+Không đưa DB SLAM vào Git.

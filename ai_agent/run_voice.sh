@@ -10,10 +10,10 @@ if [[ ! -f "$WS/install/setup.bash" ]]; then
 fi
 source "$WS/install/setup.bash"
 export ROS_DOMAIN_ID=34 ROS_LOCALHOST_ONLY=1
-VOICE_PYTHON="${NURSE_VOICE_PYTHON:-$HOME/tinyvoca_ws/venv/bin/python}"
+VOICE_PYTHON="${NURSE_VOICE_PYTHON:-$DIR/.venv/bin/python}"
 if [[ ! -x "$VOICE_PYTHON" ]]; then
-  echo "Không tìm thấy Python của venv TinyVoca: $VOICE_PYTHON" >&2
-  echo "Hãy đặt NURSE_VOICE_PYTHON thành đường dẫn Python đã cài audio dependencies." >&2
+  echo "Không tìm thấy Python của audio venv: $VOICE_PYTHON" >&2
+  echo "Chạy bash ai_agent/setup_voice.sh để tạo venv từ requirements.txt." >&2
   exit 1
 fi
 exec "$VOICE_PYTHON" "$DIR/voice_agent_v3_navigation.py" \

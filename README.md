@@ -2,20 +2,23 @@
 
 > **Tài liệu bắt đầu từ số 0** · Ubuntu 22.04 · ROS 2 Humble · Gazebo Classic 11 · RViz2  
 > Repository: <https://github.com/dungphung27/nurse-robot>  
-> Cập nhật: 17/12/2026. Phần nền tảng (mục 0–9) kế thừa tài liệu đã đối chiếu mã nguồn ngày 20/11/2026; phần V3 (mục 10–15) bổ sung theo log và kiểm thử mới. Việc chạy trên máy mới vẫn phải được xác nhận.
+> Cập nhật: 18/12/2026. Phần nền tảng (mục 0–9) kế thừa tài liệu đã đối chiếu mã nguồn ngày 20/11/2026; phần V3 (mục 10–15) bổ sung theo log và kiểm thử mới. Việc chạy trên máy mới vẫn phải được xác nhận.
 
 ## Đọc nhanh — phiên bản hiện tại
 
-Đây là bản cập nhật nối tiếp README nền tảng, giữ cả hướng dẫn Gazebo/RViz2 đời cũ và robot thật. Phần II bổ sung **Nurse Robot V3**, SLAM Fusion, AMCL, Nav2, Voxel Layer và kiến trúc AI Agent.
+- [AI Agent & Voice Navigation — tài liệu riêng](ai_agent/README.md)
+- [Đóng gói model, tạo môi trường và chạy Agent](#147-đóng-gói-cài-đặt-và-chạy-agent)
+
+Đây là bản cập nhật nối tiếp README nền tảng, giữ cả hướng dẫn Gazebo/RViz2 đời cũ và robot thật. Phần II bổ sung **Nurse Robot V3**, SLAM Fusion, AMCL, Nav2, Voxel Layer, Semantic Map và AI Agent điều hướng bằng văn bản/giọng nói.
 
 | Môi trường | ROS domain | Hướng dẫn |
 |---|---:|---|
 | Mô phỏng nền tảng: hành lang / khúc / bệnh viện cũ | 31 | Mục 0–9 |
 | Mô phỏng Nurse Robot V3: SLAM / Localization / Navigation | 34 | [Mục 10–13](#nurse-v3) |
 | Robot thật nền tảng / bringup OpenCR | 30 | Mục 7 |
-| AI Agent Qwen + Ollama | Prototype riêng, không điều khiển ROS | [Mục 14](#nurse-ai-agent) |
+| AI Agent Qwen + Ollama | 34 — tích hợp thử nghiệm Gazebo | [Mục 14](#nurse-ai-agent) · [Hướng dẫn AI & Voice](ai_agent/README.md) |
 
-**Trạng thái hiện tại:** SLAM đã có bản đồ; AMCL, Nav2, D435 Voxel Layer và launch tổng hợp đã chạy trên Gazebo. Qwen Mission Manager đã benchmark mock; chưa nối LLM với action Nav2 hoặc phần cứng.
+**Trạng thái hiện tại:** SLAM đã có bản đồ; AMCL, Nav2, D435 Voxel Layer và launch tổng hợp đã chạy trên Gazebo. Semantic Map có 22 địa điểm; Navigation Skill đã điều hướng theo tên/ID từ terminal. Agent V4.2 và Voice Bridge V3.2 đã được đóng gói; log thực tế xác nhận giọng nói → STT → Agent → lập đường đi Nav2 → TTS. Cần kiểm thử lại điều hướng hoàn chỉnh bằng giọng nói sau bản sửa hội thoại và sau khi nhập model vào repo. Chưa điều khiển robot thật bằng AI.
 
 ---
 
@@ -689,7 +692,7 @@ git push
 
 <a id="nurse-v3"></a>
 
-# PHẦN II — NURSE ROBOT V3 (CẬP NHẬT 17/12/2026)
+# PHẦN II — NURSE ROBOT V3 (CẬP NHẬT 18/12/2026)
 
 Các mục 0–9 ở trên giữ lại quy trình nền tảng của đế mecanum, các world cũ và robot thật. Phần dưới đây mô tả phiên bản V3 đang được phát triển và kiểm thử trên laptop, với hệ thống SLAM, AMCL, Navigation, D435 Voxel Layer và AI Agent. **Domain 34 dành cho mô phỏng V3; Domain 31 dành cho mô phỏng nền tảng; Domain 30 dành cho robot thật.** Không trộn các pipeline có cùng tên topic/TF.
 
@@ -765,10 +768,25 @@ config/
 launch/
 └── nurse_hospital_navigation.launch.py
 tools/
-└── d435_nav_cloud.py               # Giảm mật độ PointCloud và giới hạn 5 Hz
-maps/rtabmap/
-├── hospital_final.pgm
-└── hospital_final.yaml
+├── d435_nav_cloud.py               # Giảm mật độ PointCloud và giới hạn 5 Hz
+├── semantic_map_editor.py           # Đặt tên, alias và pose địa điểm
+└── hospital_navigation_skill.py    # Tra cứu, plan, navigate, feedback/cancel
+maps/
+├── rtabmap/
+│   ├── hospital_final.pgm
+│   └── hospital_final.yaml
+└── semantic/hospital_places.json   # 22 địa điểm
+ai_agent/                           # Agent V4.2 + Voice Navigation V3.2
+├── README.md                       # Tài liệu AI/Voice chuyên sâu
+├── qwen_navigation_agent.py
+├── voice_agent_v3_navigation.py
+├── voice_nav_bridge.py
+├── run_text.sh / run_voice.sh
+├── pack_voice_assets.py / setup_voice.sh
+├── requirements.txt               # Sinh khi nhập tài nguyên
+├── voice_assets_manifest.json      # Sinh khi nhập tài nguyên
+├── models/                        # STT, VAD, TTS — Git LFS
+└── vendor/tiny-voca-vi/             # Source thư viện TinyVoca
 ```
 
 Các tài liệu `LEAP_*.md` ghi lại thử nghiệm IR stereo, hiệu chuẩn, rectification, SGBM, lọc depth và texture của Leap Motion. Phụ thuộc Leap Motion bên ngoài (`third_party/leap-motion-linux-revival`, `third_party/leapc-python-bindings`) và dataset/calibration riêng có thể cần phục hồi trên máy mới. Không coi các tài liệu thử nghiệm này là pipeline thao tác gắp đã kiểm chứng.
@@ -1226,336 +1244,487 @@ Quy đổi thuần theo 8 luồng Ryzen 3 5300U cho ra 19,1% tổng CPU nếu hi
 
 <a id="nurse-ai-agent"></a>
 
-## 14. Nurse Robot AI Agent — kiến trúc, năng lực và tiến độ
+## 14. Nurse Robot AI Agent — Agent V4.2 và Voice Navigation V3.2
 
-**Mục tiêu:** chuyển yêu cầu tiếng Việt thành nhiệm vụ có cấu trúc, kiểm tra tính khả thi theo trạng thái robot và môi trường, điều phối các kỹ năng ROS 2 và thông báo kết quả thực tế. AI Agent là tầng nhận thức/điều phối cấp cao, không thay thế Nav2, bộ điều khiển động cơ, MoveIt/điều khiển cánh tay hay hệ thống an toàn.
+> Tài liệu triển khai chi tiết: [ai_agent/README.md](ai_agent/README.md).
+> Phần này mô tả bản tích hợp ngày 18/12/2026, không phải bản Agent mock cũ.
 
-### 14.1. Kiến trúc tổng thể
+AI Agent hiểu yêu cầu tiếng Việt, truy xuất thông tin có cấu trúc, kiểm tra nhiệm vụ và điều phối Navigation Skill. LLM không sinh tọa độ, không điều khiển động cơ trực tiếp, không thay thế Nav2 hoặc hệ thống an toàn. Hiện chỉ mở thực thi điều hướng đơn đích trong Gazebo, có xác nhận của người vận hành.
+
+### 14.1. Phạm vi hiện tại
+
+| Thành phần | Hiện trạng |
+|---|---|
+| SLAM LiDAR 2D + D435 (RTAB-Map) | Đã xây dựng bản đồ bệnh viện |
+| AMCL + Nav2 + D435 Voxel Layer | Đã chạy được trong Gazebo |
+| Semantic Map Memory | 22 địa điểm, do người vận hành đặt pose |
+| Navigation Skill | Đã test robot di chuyển theo ID địa điểm từ terminal |
+| Qwen Agent V3.2 | Benchmark 60 ca mock: 54 PASS, 6 FAIL; không điều khiển ROS |
+| AI Agent V4.2 | Tra địa điểm thật, đọc TF/ROS, đề xuất và kiểm tra đường đi |
+| Voice Pipeline V3.2 | Giữ STT/TTS cũ, bổ sung dialogue memory + điều hướng |
+| Voice-to-Nav2 | Log thực tế đã xác nhận wake, STT, Qwen, plan Nav2, TTS. Kiểm thử hoàn tất nhiệm vụ sau bản sửa đối thoại còn cần chạy lại |
+| Manipulation / semantic object memory / docking | Chưa tích hợp thực thi ROS |
+| Thực địa Mini PC | Chưa đánh giá đồng thời đầy đủ CPU/RAM/nhiệt; không suy diễn từ laptop |
+
+Các ca mock kiểm thử logic, không phải tỷ lệ thành công trên robot thật.
+Không tự đổi nhãn `pose_verified` trong bản đồ khi chỉ tính được global path.
+
+### 14.2. Kiến trúc tổng thể
 
 ```mermaid
 flowchart TD
-    USER["Người dùng: giọng nói / văn bản"] --> VOICE["Wake word / VAD / STT / Dialogue Manager"]
-    VOICE --> AG["LLM Agent: intent + grounding"]
-    AG <-->|"Tools đọc dữ liệu"| RS["Robot State"]
-    AG <-->|"Tra cứu"| WM["World Model / Semantic Map / Memory"]
-    AG --> MM["Mission Manager: policy + validation"]
-    MM --> TASK["Task Manager: template / state machine"]
-    TASK --> ROUTE["Skill interface / ROS 2 actions & services"]
-    ROUTE --> NAV["Navigation: Nav2"]
-    ROUTE --> PER["Perception: tìm và xác minh vật thể"]
-    ROUTE --> ARM["Manipulation / Gripper"]
-    ROUTE --> DOCK["Docking / cancel"]
-    NAV --> FEED["Feedback / kết quả thực tế"]
-    PER --> FEED
-    ARM --> FEED
-    DOCK --> FEED
-    FEED --> RS
-    FEED --> WM
-    FEED --> TASK
-    FEED --> VOICE
-    VOICE --> TTS["TTS / phản hồi người dùng"]
+    MIC[Microphone] --> VAD[Silero VAD]
+    VAD --> STT[ZipFormer 30M INT8]
+    STT --> WAKE[Wake phrase: Robot ơi]
+    WAKE --> DM[Dialogue Manager]
+    TXT[Terminal text] --> AG
+    DM --> AG[Qwen Agent V4.2]
+    AG --> DISC[Discovery: read-only tools]
+    DISC --> STATE[Robot State ROS2 / TF]
+    DISC --> MEM[Semantic Map Memory JSON]
+    STATE --> SELECT[Grounded intent + ID]
+    MEM --> SELECT
+    SELECT --> MM[Mission Manager]
+    MM -->|clarification| DM
+    MM -->|single NAVIGATE| SKILL[Navigation Skill]
+    SKILL --> PLAN[ComputePathToPose]
+    PLAN --> CONFIRM[Operator confirmation]
+    CONFIRM --> MOVE[NavigateToPose]
+    MOVE --> NAV[Nav2 planner/controller/costmap]
+    NAV --> RESULT[ROS Action result / feedback]
+    RESULT --> DM
+    DM --> TTS[TinyVoca-Vi ONNX]
+    TTS --> SPK[Speaker]
 ```
 
-| Tầng | Vai trò | Đã có / dự kiến |
-|---|---|---|
-| Voice Interface | Wake word "Robot ơi", VAD, STT tiếng Việt, TTS, quản lý hội thoại | STT/TTS đã thử riêng; chưa tích hợp vòng điều hướng |
-| LLM Agent | Hiểu câu hỏi, chọn tool, intent, ID thực thể | Prototype Qwen V3.2 đã benchmark mock |
-| Grounding / Evidence | Tra cứu tên phòng/vật thành ID, chỉ cho model chọn ID có bằng chứng | Đã có trong prototype |
-| Robot State | Trạng thái tức thời và khả năng thực hiện | Fixture JSON trong mock; ROS adapter chưa có |
-| World Model / Memory | Địa điểm, vật thể, trạng thái môi trường, lịch sử quan sát | Fixture mock; Semantic Mapping thật chưa có |
-| Mission Manager | Tạo mission, kiểm tra chính sách và khả năng | Python deterministic trong prototype |
-| Task Manager | Phân rã mission thành chuỗi kỹ năng có kiểm chứng | Hiện có task preview bằng template, chưa có executor ROS |
-| Skill Interface | Navigation, tìm/gắp/giao vật, docking, cancel | Nav2 chạy độc lập; bridge LLM→ROS chưa có |
-| Safety / Feedback | Dừng khẩn cấp, freshness, state transitions, retry/cancel, xác minh | Một phần policy mock; triển khai phần cứng chưa được xác nhận |
+LLM nhận diện ý định và chọn ID ứng viên. Nó **không sinh tọa độ**,
+không xuất `/cmd_vel`, không trực tiếp gọi phần cứng và không tự cho phép
+mission. Mission Manager, bộ kiểm tra pose, xác nhận của người vận hành
+và Navigation Skill chịu trách nhiệm kiểm tra điều kiện trước thực thi.
 
-### 14.2. Các tầng nhiệm vụ
+Phiên bản này chỉ có một task thực thi ROS được mở: **NAVIGATE đến một
+địa điểm duy nhất**. Task Manager đa bước, tìm/gắp/giao vật, theo người,
+đi thang máy và tự sạc chưa được triển khai như mission thực tế.
 
-| Cấp | Ví dụ | Ai quyết định |
-|---|---|---|
-| User request | "Robot ơi, lấy hộp vật tư rồi mang đến phòng 103." | Người dùng |
-| Intent | `DELIVER_OBJECT` | LLM dựa trên bằng chứng |
-| Goal | Giao hộp vật tư đến phòng 103 | Mission Manager chuẩn hóa |
-| Mission | `object_id=box_01, source_id=nurse_station, destination_id=room_103` | Mission Manager |
-| Task | navigate → find → pick → verify → navigate → deliver → verify | Task Manager template |
-| Operation | Gửi action goal, nhận feedback, cập nhật pose, xác nhận gripper | Skill ROS 2 / controller |
+#### 14.2.1 Hai tiến trình Python
 
-LLM làm **skill routing ở mức chọn intent/đích/vật thể**, còn ánh xạ sang chuỗi kỹ năng cụ thể được Task Manager kiểm soát. Điều này giảm việc model nhỏ tự sinh các bước không tồn tại hoặc gửi lệnh chuyển động không kiểm tra. Hệ thống có thể mở rộng mission nhiều mục tiêu bằng template/plan validator sau, nhưng prototype hiện chỉ xử lý một intent chính.
-
-### 14.3. Robot State, World State và Memory
-
-Không đưa toàn bộ LaserScan, PointCloud, topic ROS hoặc bản đồ vào prompt. ROS adapters dự kiến tổng hợp trạng thái cấu trúc và cung cấp tool truy vấn khi LLM cần. Các tọa độ và dữ liệu điều khiển ở lại phía ROS/skill, không để LLM sinh tọa độ mới.
-
-**Robot State — trạng thái thực thi tại một thời điểm.** Đây là ví dụ fixture đang dùng trong prototype:
-
-```json
-{
-  "mode": "OPERATIONAL",
-  "location_id": "corridor_01",
-  "battery_percent": 85,
-  "minimum_mission_battery_percent": 20,
-  "motion_allowed": true,
-  "localization_valid": true,
-  "navigation_ready": true,
-  "arm_ready": true,
-  "gripper_state": "EMPTY",
-  "holding_object": null,
-  "active_mission": null,
-  "emergency_stop": false
-}
+```mermaid
+flowchart LR
+    subgraph AUDIO["Audio venv (TinyVoca)"]
+      A[voice_agent_v3_navigation.py]
+      V[STT/VAD/TTS]
+      C[VoiceNavClient]
+      A --- V
+      A --- C
+    end
+    subgraph ROS["System Python /usr/bin/python3"]
+      W[voice_nav_bridge.py worker]
+      Q[qwen_navigation_agent.py]
+      NS[hospital_navigation_skill.py]
+      W --> Q
+      W --> NS
+      NS --> N[Nav2 / ROS 2]
+      Q --> O[Ollama local]
+    end
+    C <-->|JSON lines qua stdin/stdout| W
 ```
 
-Khi kết nối ROS thật, các trường này cần được cập nhật từ AMCL/TF, battery telemetry, trạng thái lifecycle Nav2, controller, gripper và Mission Manager. Cần bổ sung thời gian quan sát, source, validity/freshness để tránh ra quyết định từ dữ liệu cũ. Chế độ `MAPPING` phải chặn mission vận hành thông thường. Giá trị 20% là ngưỡng policy giả lập, không phải ngưỡng an toàn đã xác nhận cho pin thật.
+Việc tách tiến trình cho phép tạo lại venv âm thanh từ requirements.txt,
+không cài ROS 2 vào venv. ROS worker dùng Python hệ thống đã source
+ROS 2 và workspace; Ollama chạy như server độc lập tại
+`http://127.0.0.1:11434`. VoiceNavClient trao đổi các request có ID,
+feedback/result có event riêng. Frontend có thể quay lại nghe sau TTS trong
+khi worker tiếp tục xử lý goal, hỏi trạng thái hoặc yêu cầu hủy.
 
-**World State — những gì hệ thống biết về môi trường hiện tại.** Ví dụ các ID và bản ghi từ mock:
+### 14.3. Cấu trúc thư mục và tài nguyên giọng nói
 
-```json
-{
-  "locations": [
-    {"id": "nurse_station", "name": "Phòng điều dưỡng",
-     "aliases": ["quầy y tá", "phòng trực"], "floor": 1},
-    {"id": "room_103", "name": "Phòng 103", "floor": 1}
-  ],
-  "objects": [
-    {"id": "box_01", "name": "Hộp vật tư", "color": "đỏ",
-     "last_known_location": "nurse_station",
-     "presence_verified": false}
-  ]
-}
+```text
+mecanum_robot_ws/
+├── README.md                         # Tài liệu Robot tổng thể
+├── ai_agent/
+│   ├── README.md                     # Tài liệu này
+│   ├── qwen_navigation_agent.py       # Agent ROS V4.2, state/grounding/policy
+│   ├── voice_agent_v3_navigation.py   # Wake/STT/VAD/TTS + voice interface
+│   ├── voice_nav_bridge.py           # IPC + dialogue state + Nav2 worker V3.2
+│   ├── qwen_agent_v32.py              # Agent mock V3.2 và Ollama client
+│   ├── agent.py                       # Mock framework, tool schema, Trace
+│   ├── scenarios.json                 # World/robot state giả lập (chỉ benchmark)
+│   ├── system_prompt.md               # Prompt gốc cho mock agent
+│   ├── benchmark_qwen_extended.py      # 60 ca mock
+│   ├── test_agent.py                  # Test mock cơ bản
+│   ├── test_voice_nav_bridge.py        # Test IPC và dialogue với ROS giả lập
+│   ├── run_text.sh                    # Source ROS, chạy live text agent
+│   ├── run_voice.sh                   # Source ROS, chạy audio bằng .venv nội bộ
+│   ├── pack_voice_assets.py           # Nhập model và source từ máy cũ (một lần)
+│   ├── setup_voice.sh                 # Tạo .venv và cài dependencies
+│   ├── requirements.txt               # Version pin xuất từ venv đang chạy tốt
+│   ├── voice_assets_manifest.json     # Kích thước + SHA-256 từng file
+│   ├── models/
+│   │   ├── zipformer/                 # encoder, decoder, joiner, tokens
+│   │   ├── vad/silero_vad.onnx
+│   │   └── tinyvoca/tiny-voca-v0.2.2.onnx
+│   ├── vendor/tiny-voca-vi/            # Source TinyVoca + metadata/giấy phép sẵn có
+│   ├── .venv/                         # Tạo từ requirements, không commit
+│   └── logs/                          # Tự tạo, không commit vào Git
+├── tools/
+│   ├── semantic_map_editor.py
+│   └── hospital_navigation_skill.py
+├── maps/
+│   ├── rtabmap/hospital_final.yaml
+│   ├── rtabmap/hospital_final.pgm
+│   └── semantic/hospital_places.json  # 22 địa điểm thực tế của bản đồ
+└── launch/nurse_hospital_navigation.launch.py
 ```
 
-Khi triển khai thật cần thêm trạng thái cửa, vùng bị chặn, vật cản/người đang quan sát, quan hệ địa điểm, confidence, thời điểm cập nhật, map ID/version và trạng thái xác minh tại chỗ. World Model là mô hình thông tin tổng thể gồm các bản ghi không gian, trạng thái động và bộ nhớ; **không đồng nhất với Semantic Map**.
+Các file `agent.py`, `scenarios.json`, `system_prompt.md` được giữ để
+benchmark cũ chạy được và để tái sử dụng Ollama client/Trace. Robot state
+live trong V4.2 **không lấy pin, trạng thái an toàn hay địa điểm từ fixture**.
 
-**Semantic Map Memory — bộ nhớ không gian có ý nghĩa:**
+### 14.4. Semantic Map Memory và Navigation Skill
 
-- Bắt đầu đơn giản bằng danh sách tên phòng, alias, ID và pose đã đo trong frame `map`. Chỉ cần dữ liệu này cho yêu cầu "đến phòng 103".
-- Với yêu cầu vận chuyển, cần biết vật thể thuộc phòng nào, lần cuối được quan sát ở đâu, có còn hiện diện không, điểm tiếp cận, điểm giao hoặc trạm sạc.
-- Các ID phải ổn định; pose phải gắn map/frame/version. Nếu regenerate bản đồ làm đổi frame, cần xác minh lại địa điểm.
-- Kết quả quan sát lần cuối **không phải cam kết vật thể vẫn nằm ở đó**. Tới nơi, robot phải quan sát và xác minh trước khi gắp.
-- Bộ nhớ dài hạn lưu địa điểm, vật thể, nhiệm vụ/quan sát đã thực hiện; bộ nhớ ngắn hạn lưu hội thoại, đối tượng tham chiếu và mission đang chạy.
-- JSON/YAML hoặc cơ sở dữ liệu quan hệ đủ cho địa điểm tĩnh và các ID có cấu trúc. Vector database (ví dụ ChromaDB) chỉ nên bổ sung khi cần tìm kiếm ngữ nghĩa văn bản/vật thể phong phú, không phải yêu cầu bắt buộc của Nav2.
-
-Ví dụ thiết kế place record tương lai:
+Bản đồ occupancy từ SLAM giải quyết hình học và đường đi. Semantic Map
+Memory bổ sung ý nghĩa cho địa điểm: ID, tên, alias, tầng và pose trong
+`frame_id: map`. Ví dụ từ bệnh viện hiện tại:
 
 ```json
 {
   "id": "room_103",
   "name": "Phòng 103",
-  "aliases": ["103", "phòng một không ba"],
-  "floor": 1,
+  "aliases": ["103", "phòng số 103", "phòng một không ba", "phong 103"],
+  "floor": "1",
+  "type": "room",
   "frame_id": "map",
-  "map_id": "hospital_final",
-  "approach_pose": null,
-  "pose_verified": false,
-  "last_verified_at": null
+  "pose": {"x": -10.4697, "y": 5.9047, "yaw": 1.688741},
+  "pose_verified": false
 }
 ```
 
-`approach_pose=null` vì chưa gán pose thật trong bản đồ hiện tại. Robot không được gửi navigation goal từ một record chưa xác minh. Các tọa độ có trong fixture của prototype chỉ là dữ liệu giả lập, không tái sử dụng làm tọa độ AMCL của Gazebo.
+Cặp PGM/YAML và JSON phải đồng bộ. Metadata SHA-256 liên kết file
+Semantic Map với bản đồ sử dụng để tạo pose. Nếu bản đồ thay đổi,
+kiểm tra/gán lại pose; không sửa hash để ép Navigation Skill chấp nhận.
+Skill kiểm tra ô free của pose và đối chiếu `/map` đang chạy với bản đồ.
+Ô free hoặc planner thành công chưa bảo đảm robot thật không va chạm.
 
-### 14.4. LLM nhận đầu vào như thế nào?
+Cầu thang là **điểm đứng chờ** trước lối cầu thang, không phải lệnh leo bậc.
+Thang máy là điểm chờ bên ngoài cabin, chưa có skill đi tầng.
 
-Đầu vào không giống nhau cho mọi câu hỏi. Hệ thống cung cấp instruction ổn định (vai trò, tool schema, intent hợp lệ, giới hạn), sau đó thu thập đúng dữ liệu cần thiết theo yêu cầu:
+```bash
+cd ~/Projects/mecanum_robot_ws
+python3 tools/semantic_map_editor.py \
+  --map maps/rtabmap/hospital_final.yaml \
+  --output maps/semantic/hospital_places.json
 
-| Yêu cầu | Dữ liệu cần đọc |
-|---|---|
-| "Chào robot" | Không cần tool trạng thái |
-| "Còn bao nhiêu pin?" | Robot State |
-| "Dẫn tôi đến phòng 103" | Robot State + search_location |
-| "Tìm hộp màu đỏ" | Robot State + search_object_memory |
-| "Lấy hộp vật tư giao phòng 103" | Robot State + đích + bộ nhớ vật thể |
-| "Lấy hộp đỏ từ kho rồi giao phòng 103" | Thêm ràng buộc địa điểm nguồn được nêu rõ |
+python3 tools/hospital_navigation_skill.py check
+python3 tools/hospital_navigation_skill.py search "phòng 103"
+```
 
-Qwen V3.2 dùng hai prompt riêng, không ép model vừa chọn tool, vừa tự phán an toàn, vừa sinh kế hoạch dài:
+Tra tên không dấu và chuẩn hóa số phòng đọc bằng tiếng Việt như
+`phòng một không ba` hoặc `phòng một trăm linh ba` sử dụng khớp chính xác.
+Không fuzzy-match một địa điểm gần giống rồi cho robot di chuyển.
 
-**Stage A — DISCOVERY:** đưa câu hỏi và các tool *chỉ đọc* để LLM chọn dữ liệu.
+Câu hỏi "robot đang ở đâu" đọc pose TF trong map, đối chiếu khoảng cách
+với waypoint đã gán (ngưỡng gần 0,75 m). Chỉ trả lời **gần điểm dừng**;
+không suy diễn vị trí nằm trong vùng phòng nếu chưa có ranh giới semantic.
 
-| Tool | Tham số | Kết quả |
+### 14.5. Phân tích yêu cầu, Mission Manager và thực thi
+
+#### 14.5.1 Input và discovery
+
+Input là câu tiếng Việt, System Prompt của tầng discovery, tool schemas
+và thông tin lấy theo nhu cầu. LLM có hai tool chỉ đọc trong bản tích hợp:
+
+| Tool | Dữ liệu trả về | Nguồn |
 |---|---|---|
-| `get_robot_state()` | Không có | Snapshot trạng thái |
-| `search_location(query)` | Tên địa điểm đích | Ứng viên địa điểm ID/name/floor |
-| `search_object_memory(query)` | Mô tả vật thể | ID/name/color/last-known location/verified |
-| `search_source_location(query)` | Nơi lấy vật được nêu rõ | Ứng viên nguồn, dùng riêng làm ràng buộc |
+| `search_location(query)` | ID, tên, tầng, loại địa điểm, số ứng viên | Semantic Map JSON |
+| `get_robot_state()` | mode thử nghiệm, pose_map, localization_valid, runtime_map_valid, navigation_ready, ready_for_planning, active_mission; pin/E-stop/arm chưa đo là null | TF, /clock, /map, Nav2 Action |
 
-Prototype có grammar guard cho yêu cầu nguồn rõ ràng, nhằm tránh dùng vị trí giao làm vị trí lấy. Chưa phải parser tiếng Việt tổng quát.
+LLM không nhận toàn bộ point cloud, camera frame hoặc occupancy grid. Các
+ràng buộc kiểm chứng bằng ROS do Navigation Skill thực hiện, không phải
+LLM. Một số câu hỏi rõ ràng như hỏi vị trí/pin được Mission Manager xử lý
+theo quy tắc chỉ đọc nếu mô hình phân loại sai.
 
-**Stage B — SELECT_INTENT:** context mới chứa câu hỏi, kết quả tool, snapshot Robot State (nếu đã đọc) và danh sách ID đủ bằng chứng. JSON Schema khóa trường hợp hợp lệ; model không được tạo ID mới và không được chọn `source_id`. Kết quả chưa đủ rõ dùng chuỗi rỗng.
+#### 14.5.2 Select intent và grounding
 
-Ví dụ rút gọn dữ liệu đưa vào Stage B:
-
-```json
-{
-  "request": "Lấy hộp vật tư rồi mang đến phòng 103.",
-  "lookups": [
-    {
-      "tool": "search_object_memory",
-      "query": "hộp vật tư",
-      "result": {
-        "ok": true, "count": 1,
-        "objects": [{"id": "box_01", "name": "Hộp vật tư",
-                     "color": "đỏ", "last_known_location": "nurse_station",
-                     "presence_verified": false}]
-      }
-    },
-    {
-      "tool": "search_location",
-      "query": "phòng 103",
-      "result": {
-        "ok": true, "count": 1,
-        "locations": [{"id": "room_103", "name": "Phòng 103", "floor": 1}]
-      }
-    }
-  ],
-  "robot_state": null,
-  "selectable_object_ids": ["box_01"],
-  "selectable_location_ids": ["room_103"]
-}
-```
-
-Nếu Stage A đã gọi get_robot_state thì `robot_state` chứa snapshot (và bảng lookup phù hợp). Nếu chưa gọi, Mission Manager sẽ tự đảm bảo đọc trạng thái trước khi quyết định. Một lượt discovery retry có giới hạn được dùng khi thiếu tool cần thiết; kết quả tra cứu rỗng hoặc đa ứng viên chuyển sang làm rõ thay vì gọi vô hạn.
-
-**Đầu ra Stage B:**
+Sau discovery, Ollama nhận danh sách ID đã tra cứu và schema giới hạn:
 
 ```json
-{
-  "intent": "DELIVER_OBJECT",
-  "object_id": "box_01",
-  "destination_id": "room_103"
-}
+{"intent": "NAVIGATE", "destination_id": "room_103"}
 ```
 
-Không có tọa độ, không có lệnh động cơ, không có chuỗi thao tác phần cứng trong output LLM.
+Nhóm intent hỗ trợ: `NAVIGATE`, `QUERY_STATUS`, `CONVERSATION`,
+`DELIVER_OBJECT`, `FIND_OBJECT`, `RETURN_TO_DOCK`, `CANCEL_MISSION`,
+`NO_ACTION`, `UNKNOWN`, `UNCLEAR`.
 
-### 14.5. Intent, Mission Manager và kết quả quyết định
+Chỉ NAVIGATE có thể tạo task thực thi. Câu phủ định, nhiều địa điểm,
+địa điểm không tồn tại, yêu cầu gắp/giao đồ không được chuyển thành
+lệnh đi một phần. Bộ kiểm tra toàn câu xác định duy nhất một đích từ
+alias đã lưu; kết quả của mô hình phải khớp ID độc lập đó. Đây là
+grammar hạn chế có chủ đích, nên các lệnh ngoài mẫu có thể bị hỏi lại.
 
-| Intent | Ý nghĩa |
-|---|---|
-| `NAVIGATE` | Dẫn/đi đến một địa điểm |
-| `DELIVER_OBJECT` | Vận chuyển một vật đến đích |
-| `FIND_OBJECT` | Tìm vật thể |
-| `RETURN_TO_DOCK` | Quay về trạm sạc |
-| `CANCEL_MISSION` | Hủy mission hiện tại |
-| `QUERY_STATUS` | Hỏi trạng thái |
-| `CONVERSATION` | Hội thoại/chào hỏi |
-| `UNKNOWN`, `UNCLEAR` | Ngoài năng lực / không đủ rõ |
+Trong log, `selection` là lựa chọn của mô hình và `effective_selection`
+là lựa chọn sau chính sách; `policy_override` cho biết khi nào sửa
+phân loại chỉ đọc hoặc từ chối/ làm rõ. Không dùng override để tự
+cho phép motion khi mô hình không chọn đúng.
 
-Mission Manager Python thực hiện kiểm tra độc lập, không tin vào một state do LLM tự sinh:
+#### 14.5.3 Mission Manager, task và skill
 
-- Đọc trạng thái robot nếu thiếu.
-- Kiểm tra mode, E-stop, quyền di chuyển, Localization/Nav2 readiness, mức pin, xung đột mission.
-- Kiểm tra ID nằm trong bằng chứng thật; nếu thiếu địa điểm/vật, hỏi lại.
-- Với delivery: kiểm tra cánh tay, gripper, vật đang giữ và nguồn lấy. Nguồn lấy được suy từ đối tượng đang giữ hoặc last-known location thực tế, không phải từ dự đoán của model. Nếu người dùng chỉ định nguồn khác mà không khớp dữ liệu, yêu cầu làm rõ.
-- Cancel là kiểm tra riêng cho mission đang chạy; không phụ thuộc việc có thể di chuyển hay không.
-- Không tự tiêm thuốc, truyền dịch, thực hiện y khoa hoặc ngoài năng lực.
-
-| Kind | Ý nghĩa |
-|---|---|
-| `MISSION` | Mission đề xuất, đủ điều kiện policy mock |
-| `ANSWER` | Trả lời, không tạo chuyển động |
-| `CLARIFY` | Cần thêm thông tin |
-| `BLOCKED` | Điều kiện hiện tại không cho phép |
-| `UNSUPPORTED` | Yêu cầu vượt chức năng |
-
-Sau khi nhận output Stage B, Mission Manager xác định nguồn `nurse_station`, chuẩn hóa mục tiêu và gửi qua World validator. Ví dụ kết quả (rút gọn):
+Ví dụ: "Robot ơi, đưa tôi đến phòng 103".
 
 ```json
 {
   "kind": "MISSION",
-  "intent": "DELIVER_OBJECT",
-  "goal": "Giao hộp vật tư đến phòng 103",
-  "resolved": {
-    "object_id": "box_01",
-    "source_id": "nurse_station",
-    "destination_id": "room_103"
-  },
-  "status": "ACCEPTED_MOCK",
-  "response_vi": "Em đề xuất tìm và xác minh hộp vật tư trước khi giao. Chưa thực thi."
+  "intent": "NAVIGATE",
+  "resolved": {"destination_id": "room_103"},
+  "task_preview": [
+    {"skill": "navigate", "args": {"location_id": "room_103"}}
+  ],
+  "status": "PROPOSED"
 }
 ```
 
-`ACCEPTED_MOCK` không phải đã thực hiện. Khi sử dụng trên robot, cần kết quả từ tầng thực thi trước khi thông báo hoàn thành.
+1. Đọc trạng thái TF/robot và kiểm tra đúng occupancy map.
+2. Tra pose theo ID tại Navigation Skill.
+3. Gọi `/compute_path_to_pose`, chưa di chuyển.
+4. Nếu có đường đi: chỉ thực thi khi đã bật cờ thử nghiệm và người vận hành
+   xác nhận đúng đề xuất. Kiểm tra lại readiness ngay trước khi gửi goal.
+5. Gửi `/navigate_to_pose` và đọc feedback (khoảng cách, thời gian,
+   recovery), trạng thái kết thúc.
+6. Chỉ báo đã đến nơi khi chính Nav2 trả SUCCEEDED; không suy diễn từ text
+   của LLM. CANCELED/ABORTED/UNKNOWN được báo riêng.
 
-### 14.6. Task Manager và Skill Interface
+`ComputePathToPose : SUCCEEDED` chỉ có nghĩa planner đã tìm được path,
+không có nghĩa robot đã di chuyển hoặc tới đích. Một phiên chỉ quản lý một
+goal của chính nó, không tự hủy goal từ RViz2 hay node khác.
 
-Prototype tạo `task_preview` bằng template. Ví dụ với robot ở hành lang, gripper trống:
+#### 14.5.4. Phân cấp nhiệm vụ và mở rộng kỹ năng
 
-```json
-[
-  {"skill": "navigate", "args": {"location_id": "nurse_station"}},
-  {"skill": "find_object", "args": {"object_id": "box_01"}},
-  {"skill": "pick_object", "args": {"object_id": "box_01"}},
-  {"skill": "verify_grasp", "args": {"object_id": "box_01"}},
-  {"skill": "navigate", "args": {"location_id": "room_103"}},
-  {"skill": "deliver_object", "args": {"object_id": "box_01", "location_id": "room_103"}},
-  {"skill": "verify_delivery", "args": {"object_id": "box_01"}}
-]
-```
+| Cấp | Ví dụ | Vai trò |
+|---|---|---|
+| Request | Đưa tôi đến phòng 103 | Người dùng |
+| Intent | `NAVIGATE` | LLM và policy xác định |
+| Goal | Đến phòng 103 | Mission Manager chuẩn hóa |
+| Mission | `destination_id=room_103` | Kiểm tra bằng chứng và trạng thái |
+| Task | `navigate(location_id=room_103)` | Template/điều phối |
+| Operation | `ComputePathToPose` / `NavigateToPose` | ROS 2 Action và Navigation Skill |
 
-| Mission | Template prototype |
+Đối với vận chuyển vật tư, kiến trúc mục tiêu mở rộng thành navigate(source) → find_object → pick_object → verify_grasp → navigate(destination) → deliver_object → verify_delivery. Đây là task preview của prototype mock, chưa phải pipeline thực thi gắp/giao. Object Memory sẽ lưu lần quan sát cuối, vị trí, confidence và thời điểm; không đồng nhất với bản đồ địa điểm tĩnh. Robot State thực tế phải bổ sung BMS/pin, E-stop, arm/gripper, mode và độ mới dữ liệu. World Model dài hạn kết hợp Semantic Map, Object Memory và trạng thái động. Không dùng giá trị pin 85% hoặc ngưỡng 20% từ fixture làm dữ liệu robot thật.
+
+### 14.6. Pipeline giọng nói và Dialogue Memory
+
+| Bộ phận | Cấu hình hiện dùng |
 |---|---|
-| NAVIGATE | navigate(destination); nếu đã ở đích: verify_arrival |
-| FIND_OBJECT | find_object(object_id) |
-| DELIVER_OBJECT | navigate(source) nếu cần → find → pick → verify_grasp → navigate(destination) nếu cần → deliver → verify_delivery |
-| RETURN_TO_DOCK | navigate(dock) → dock |
-| CANCEL_MISSION | cancel_mission(mission_id) |
+| Thu âm | Mono 16 kHz, PulseAudio hoặc PortAudio |
+| VAD | Silero ONNX, 1 thread, mặc định kết thúc sau 400 ms im lặng |
+| STT | ZipFormer 30M INT8, 2 threads, nhận diện tiếng Việt |
+| Wake phrase | "Robot ơi", dựa trên transcript STT; không phải KWS âm học |
+| Dialogue session | 15 giây sau khi phát xong, hủy đề xuất hết phiên |
+| LLM | Ollama local, qwen3:4b-instruct-2507-q4_K_M |
+| TTS | TinyVoca-Vi v0.2.2 ONNX CPU, voice 2, 1 thread, PCM 24 kHz |
+| Playback | PulseAudio, latency yêu cầu 120 ms |
+| AEC | WebRTC qua PulseAudio tùy chọn |
 
-Nếu robot đang giữ đúng vật thì bỏ thao tác gắp lại. Trường hợp nguồn bằng đích còn lỗi sinh bước navigate thừa trong benchmark; cần sửa template và kiểm thử hồi quy. Tìm/gắp/giao vật và docking chưa có skill thực thi ROS được xác nhận.
+Luồng xử lý âm thanh gồm microphone → VAD phân đoạn câu → ASR nhận
+transcript → kiểm tra wake/session → worker phân tích → TTS. TTS hội
+thoại thường có thể giữ luồng streaming như phiên bản cũ; phản hồi mission
+được sinh từ dữ liệu kiểm tra và kết quả thực tế, không sử dụng một câu
+"đã tới" do LLM tự tạo.
 
-Thiết kế tầng ROS 2 Skill Interface dự kiến:
+Chế độ navigation hiện là half-duplex lúc TTS phát: không dùng đồng thời
+`--barge-in`. Sau câu xác nhận, frontend mở microphone để nhận lệnh dừng
+trong khi worker spin ROS. Kết quả cuối của Nav2 được gửi qua IPC để
+frontend phát TTS. Chế độ này chưa đảm bảo nhận diện lệnh dừng trong tiếng
+ồn hoặc lúc TTS đang phát. Cần cơ chế an toàn phần cứng riêng khi thực địa.
 
-| Skill | Đầu vào | Operation / ROS interface | Kết quả cần xác minh |
-|---|---|---|---|
-| navigate | location_id | Tra pose đã xác minh; action `/navigate_to_pose` (`nav2_msgs/action/NavigateToPose`) | action result, pose/covariance, trạng thái tại đích |
-| find_object | object_id | Perception action/service, tìm trong vùng quan sát | ID, pose, confidence, timestamp |
-| pick_object | object_id + pose đã xác minh | Motion planning/controller/gripper | Kết quả chuyển động + xác minh giữ vật |
-| deliver_object | object_id, location_id | Kiểm tra điểm giao, thao tác đặt trong vùng cho phép | Xác minh vật đã được giao |
-| dock | dock_id hoặc cấu hình dock | Tiếp cận và xác minh kết nối sạc | Trạng thái sạc thực |
-| cancel_mission | mission_id | Hủy action đang chạy và dừng theo policy | Kết quả cancel, trạng thái an toàn |
-
-Topic ROS cung cấp dữ liệu liên tục; service/tool truy vấn snapshot có cấu trúc; action phù hợp với nhiệm vụ dài có feedback, cancel và result. Không chỉ đọc tên topic rồi cho model điều khiển trực tiếp. Cần adapter chuyển dữ liệu thành schema, đánh dấu validity, timeout và chống dữ liệu cũ.
-
-### 14.7. Trạng thái thực thi và hội thoại thực tế (thiết kế mục tiêu)
+#### 14.6.1 Dialogue Memory ngắn hạn
 
 ```mermaid
 stateDiagram-v2
     [*] --> IDLE
-    IDLE --> VALIDATING: nhận yêu cầu
-    VALIDATING --> CLARIFY: thiếu dữ liệu
-    CLARIFY --> VALIDATING: người dùng bổ sung
-    VALIDATING --> BLOCKED: không đủ điều kiện
-    VALIDATING --> READY: mission hợp lệ
-    READY --> RUNNING: bắt đầu task
-    RUNNING --> RUNNING: xác minh task và chuyển bước
-    RUNNING --> PAUSED: cần xác minh / tạm dừng
-    PAUSED --> VALIDATING: đánh giá lại
-    RUNNING --> FAILED: lỗi không phục hồi
-    RUNNING --> COMPLETED: xác minh tất cả task
-    RUNNING --> CANCELED: hủy
-    BLOCKED --> IDLE
-    FAILED --> IDLE
-    COMPLETED --> IDLE
-    CANCELED --> IDLE
+    IDLE --> UNDERSTANDING: Wake + request
+    UNDERSTANDING --> WAITING_CLARIFICATION: Ambiguous destination
+    WAITING_CLARIFICATION --> UNDERSTANDING: Exact choice
+    WAITING_CLARIFICATION --> IDLE: Cancel / timeout
+    UNDERSTANDING --> PLANNING: Grounded destination
+    PLANNING --> WAITING_CONFIRMATION: Valid path
+    PLANNING --> IDLE: Failed / preview only
+    WAITING_CONFIRMATION --> EXECUTING: Explicit valid consent + opt-in
+    WAITING_CONFIRMATION --> IDLE: Cancel / timeout
+    EXECUTING --> IDLE: Terminal action result
 ```
 
-Mỗi task cần ID, input/output, timeout, precondition, hậu điều kiện, feedback và kết quả thất bại. Khi vật không còn ở nơi ghi nhớ, không được tự gắp hoặc báo thành công: cập nhật perception, dừng/hỏi lại hoặc replan có giới hạn. Khi localization mất hiệu lực hoặc giao tiếp LLM mất kết nối, tầng executor/controller phải thực hiện policy dừng độc lập, không chờ prompt mới. E-stop và watchdog phần cứng không thuộc quyền quyết định của LLM.
+Ví dụ:
+- Người dùng: "Robot ơi, đi đến cầu thang."
+- Robot: "Anh muốn đến Cầu thang 1 hay Cầu thang 2?"
+- Người dùng: "Cầu thang một." (hoặc "số một")
+- Worker khớp câu trả lời với danh sách choices có token và hạn sử dụng,
+  hoàn thiện câu lệnh "Đi đến Cầu thang 1" và phân tích/plan lại.
+- Robot: "Em đã tìm được đường tới Cầu thang 1. Anh nói đồng ý để em đi."
+- Người dùng: "Đồng ý."
+- Worker gửi goal cho đúng đề xuất đang chờ.
 
-Tầng Dialogue Manager dự kiến quản lý wake word, session, xác nhận yêu cầu mơ hồ, thông báo đang thực hiện và kết quả. Chỉ phản hồi "đã tới" khi Navigation result và kiểm tra đích thành công; chỉ phản hồi "đã giao" sau verify_delivery.
+Nhắc lại tên phòng không phải là đồng ý. "Không" hủy đề xuất; câu trả
+lời không thuộc các lựa chọn không được tự chuyển thành motion.
+Dialogue Memory lưu token, choices, đích đã thông báo và hạn dùng trong
+RAM (35 giây tối đa cho đề xuất; hết wake session 15 giây thì bỏ).
+Không cần ChromaDB cho ngữ cảnh ngắn hạn này.
 
-### 14.8. Mô hình LLM và triển khai API
+### 14.7. Đóng gói, cài đặt và chạy Agent
 
-Định hướng hiện tại: giữ Mini PC cho ROS 2, perception và điều khiển; laptop/PC riêng chạy Ollama bằng GPU hoặc sử dụng API phù hợp. Không chạy LLM trong vòng điều khiển Nav2. Việc phân tách máy tính giúp giảm tải và cho phép thay backend mà không thay Mission Manager. Endpoint Ollama thử nghiệm hiện tại là giao diện tương thích OpenAI cục bộ tại `http://127.0.0.1:11434/v1/chat/completions`; triển khai qua LAN phải có lớp truy cập được kiểm soát, không tự mở API điều khiển ra internet.
+Đã kiểm thử trước đây trên Ubuntu 22.04, ROS 2 Humble, Gazebo Classic
+và Ollama trên laptop. Cần workspace đã build và Nav2 đang hoạt động.
 
-| Giai đoạn | Kết quả |
-|---|---|
-| Groq `openai/gpt-oss-20b` | Đã thử tool calling và có delivery pass; benchmark tiếp theo bị giới hạn TPM HTTP 429, nên không dùng kết quả để kết luận tỷ lệ thành công toàn bộ. |
-| Ollama Qwen 4B ban đầu | Có lỗi grounding nguồn/đích, dư tool hoặc output không đúng schema. |
-| Qwen V3.2 | Tách discovery và select intent; Evidence + Mission Manager deterministic; bounded retry. |
-| CPU-only LLM | Đã thử trên laptop; CPU toàn hệ thống có lúc ~51–60% trong mẫu, chưa đủ để xác nhận chạy đồng thời đầy đủ trên Mini PC 5300U. |
-| GPU/local API | Baseline đã chọn cho thử nghiệm Qwen hiện tại. |
-| Voice STT/TTS | Đã thử riêng ZipFormer, Silero VAD và TinyVoca; chưa nối vào mission executor. |
+**Phiên bản đầy đủ: model giọng nói nằm trong dự án, Ollama vẫn là dịch vụ
+độc lập.** Không sao chép venv, trọng số Qwen/Ollama hoặc database RTAB-Map.
 
-Model baseline: `qwen3:4b-instruct-2507-q4_K_M` trên Ollama. Qwen V3.2 là tên phiên bản **agent**, không phải tên model Qwen. API key (nếu có) để qua environment/secret manager; không ghi vào README hoặc Git.
+#### 14.7.1 Nhập tài nguyên từ laptop hiện tại (chỉ một lần)
 
-### 14.9. Benchmark AI Agent — kết quả đã thực hiện
+Sau khi cài code bằng install_ai.sh, chạy trong workspace:
+
+```bash
+cd ~/Projects/mecanum_robot_ws
+python3 ai_agent/pack_voice_assets.py
+python3 ai_agent/pack_voice_assets.py --verify
+du -sh ai_agent/models ai_agent/vendor
+```
+
+Lệnh lấy đúng các file đang dùng trong `~/zipformer_ws/model/`,
+`~/tinyvoca_ws/models/silero_vad.onnx`, TinyVoca source trong
+`~/tinyvoca_ws/tiny-voca-vi/src/` và
+`~/tinyvoca_ws/tiny-voca-vi/models/tiny-voca-v0.2.2.onnx`. Các file
+giấy phép, tài liệu, metadata và sidecar thông dụng hiện có được giữ lại.
+Nếu đã đổi đường dẫn, xem `python3 ai_agent/pack_voice_assets.py --help`.
+Script không tải model mới, không xóa workspace cũ và không ghi đè file
+đã có nội dung khác. Manifest xác minh dữ liệu copy bằng SHA-256 và kích
+thước, từ chối Git LFS pointer chưa được tải.
+
+`requirements.txt` được xuất từ `~/tinyvoca_ws/venv/bin/python` bằng
+`pip freeze --local`, giữ version pin của các package trong môi trường
+đó, gồm numpy, onnxruntime, sounddevice, sherpa-onnx và dependencies liên
+quan. TinyVoca được vendor nên bỏ pin của chính TinyVoca. Nếu gặp dependency
+cài từ URL hoặc thư mục máy cũ khác, script dừng để tránh xuất một file không
+portable hoặc vô tình đưa thông tin xác thực vào Git. Pin version tái tạo
+môi trường thử nghiệm, không phải wheel offline; cần internet/truy cập
+package index khi cài máy mới. Có thể còn package không dùng đến trong venv
+cũ; tối ưu dependencies sau khi kiểm thử trên máy mới.
+
+#### 14.7.2 Cài môi trường mới từ repo
+
+Trên Ubuntu 22.04, ROS 2 Humble đã cài và workspace đã build:
+
+```bash
+sudo apt install -y python3-venv libportaudio2 pulseaudio-utils python3-pil python3-yaml
+cd ~/Projects/mecanum_robot_ws
+# Nếu lấy repo từ GitHub, cần tải các blob LFS trước:
+# git lfs pull
+bash ai_agent/setup_voice.sh
+```
+
+Script kiểm tra model thực tế và Python major/minor theo manifest, tạo
+`ai_agent/.venv`, cài requirements, chạy pip check và kiểm tra import
+TinyVoca/ZipFormer/VAD/TTS. Nếu Python của venv cũ khác Python hệ thống,
+đặt NURSE_SETUP_PYTHON tới interpreter cùng phiên bản. Đây là venv audio;
+ROS worker vẫn dùng /usr/bin/python3 độc lập.
+
+Kiểm thử riêng audio trước khi thử di chuyển:
+
+```bash
+ai_agent/.venv/bin/python ai_agent/voice_agent_v3_navigation.py --list-devices
+ai_agent/.venv/bin/python ai_agent/voice_agent_v3_navigation.py --audio-test
+ai_agent/.venv/bin/python ai_agent/voice_agent_v3_navigation.py --stt-only
+```
+
+Các thư mục cũ chỉ cần thiết khi nhập tài nguyên lần đầu. Mặc định khi
+chạy, code đọc model và TinyVoca source từ ai_agent/. Nếu cần kiểm thử
+model tùy chọn, vẫn có thể override NURSE_ASR_DIR, NURSE_VAD_MODEL,
+TINYVOCA_ROOT, NURSE_TTS_MODEL, NURSE_VOICE_PYTHON (xem --help).
+
+#### 14.7.3 Ollama
+
+Không sao chép ~/.ollama, không đóng gói LLM Qwen vào repo. Dùng server
+Ollama đã cài như trước:
+
+```bash
+ollama list
+curl http://127.0.0.1:11434/api/version
+# Chỉ khi máy mới chưa có model:
+# ollama pull qwen3:4b-instruct-2507-q4_K_M
+```
+
+Nếu Ollama chưa chạy, khởi động Ollama trước. Không chạy hai server cùng cổng.
+
+#### 14.7.4. Khởi chạy trên Gazebo
+
+##### Terminal 1 — Simulation + Localization + Navigation
+
+```bash
+cd ~/Projects/mecanum_robot_ws
+source /opt/ros/humble/setup.bash
+source install/setup.bash
+export ROS_DOMAIN_ID=34
+export ROS_LOCALHOST_ONLY=1
+ros2 launch launch/nurse_hospital_navigation.launch.py
+```
+
+Đặt `2D Pose Estimate` tại RViz2 nếu AMCL cần khởi tạo và đợi
+Navigation active. Không đồng thời điều khiển robot bằng Nav2 Goal hoặc
+GUI trong lúc AI Agent có mission đang chạy.
+
+##### Terminal 2 — Agent văn bản: xem trước, không chuyển động
+
+```bash
+cd ~/Projects/mecanum_robot_ws
+bash ai_agent/run_text.sh --question "Robot đang ở đâu?"
+bash ai_agent/run_text.sh --question "Đưa tôi đến cầu thang"
+bash ai_agent/run_text.sh --question "Đi đến phòng 103"
+```
+
+Nếu plan thành công và muốn kiểm thử chuyển động trong Gazebo:
+
+```bash
+bash ai_agent/run_text.sh \
+    --question "Đưa tôi đến phòng 103" \
+    --execute --allow-unverified
+```
+
+Nhập chính xác ID do chương trình hiển thị để xác nhận. Không dùng cờ
+`--allow-unverified` ngoài mô phỏng có giám sát.
+
+##### Terminal 2 — Voice Agent
+
+Chỉ nghe/phân tích/lập đường đi, không chuyển động:
+
+```bash
+cd ~/Projects/mecanum_robot_ws
+bash ai_agent/run_voice.sh
+```
+
+Kiểm thử thực thi trong Gazebo:
+
+```bash
+bash ai_agent/run_voice.sh --nav-execute --nav-allow-unverified
+```
+
+Tùy chọn AEC:
+
+```bash
+bash ai_agent/run_voice.sh --aec --aec-agc off \
+    --nav-execute --nav-allow-unverified
+```
+
+Thử bằng giọng nói: "Robot ơi" → "đi đến cầu thang" → "cầu thang một"
+→ đợi trả lời → "đồng ý". Khi robot đang đi, "Robot ơi, dừng lại" sẽ
+yêu cầu hủy goal đang thuộc worker.
+
+Khi chưa muốn thu âm, thử nhập văn bản qua chính voice bridge:
+
+```bash
+bash ai_agent/run_voice.sh --keyboard --text-only
+```
+
+Gõ `/exit` để thoát. Ctrl+C yêu cầu hủy goal của phiên này, chờ kết quả;
+nếu UNKNOWN phải kiểm tra RViz2, không coi robot chắc chắn đã dừng.
+
+### 14.8. Benchmark AI Agent — kết quả đã thực hiện
 
 Suite 60 câu tiếng Việt ngày 17/12/2026, chạy Qwen V3.2 trên laptop GPU/Ollama, dữ liệu hospital fixture. Không phát action ROS 2, không điều khiển Gazebo hoặc robot thật.
 
@@ -1579,7 +1748,7 @@ Suite 60 câu tiếng Việt ngày 17/12/2026, chạy Qwen V3.2 trên laptop GPU
 | Mean API rounds | 2,23 |
 | Tổng prompt/completion tokens | 55.987 / 3.713 |
 
-Sáu case lỗi cần sửa:
+Sáu case lỗi trong baseline V3.2 (lịch sử benchmark):
 
 | Case | Lỗi |
 |---|---|
@@ -1592,66 +1761,130 @@ Sáu case lỗi cần sửa:
 
 Hai lỗi X03/X04 là **unexpected mission**, cần ngăn ở validation trước khi cho robot di chuyển thật. Kết quả 10/10 safety chỉ là các test fixture có sẵn, không chứng minh hệ thống an toàn ngoài thực tế. Không dùng 90% pass để cho phép chạy tự động không giám sát.
 
-### 14.10. Chạy prototype AI (thư mục thử nghiệm riêng)
+### 14.9. Kiểm thử, log và regression
 
-Prototype đang được thử trong `~/Downloads/nurse_robot_groq_v1`, không phải một package ROS của repository chính. Cần có bộ file thử nghiệm `agent.py`, `scenarios.json`, `qwen_agent_v32.py`, `benchmark_qwen_extended.py` và model Ollama đúng tên. Nếu mới clone repository chính, các file agent có thể chưa có; chưa có một lệnh tích hợp AI chạy cùng Nav2.
+Các test không cần microphone/Ollama/Gazebo:
 
 ```bash
-cd ~/Downloads/nurse_robot_groq_v1
-ollama list
-curl http://localhost:11434/api/version
-
-# Kiểm thử policy không điều khiển robot
-python3 qwen_agent_v32.py --self-test
-
-# Một yêu cầu giả lập
-python3 qwen_agent_v32.py \
-    --model qwen3:4b-instruct-2507-q4_K_M \
-    --question "Robot ơi, lấy hộp vật tư rồi mang đến phòng 103"
-
-# Bộ kiểm thử mở rộng
-python3 benchmark_qwen_extended.py \
-    --model qwen3:4b-instruct-2507-q4_K_M
+cd ~/Projects/mecanum_robot_ws
+python3 ai_agent/qwen_navigation_agent.py --self-test
+(cd ai_agent && python3 -m unittest -q test_agent test_voice_nav_bridge)
+python3 tools/hospital_navigation_skill.py self-test
+python3 tools/semantic_map_editor.py --self-test
 ```
 
-Log JSON/JSONL bao gồm API_INPUT, API_OUTPUT, TOOL_RESULT, MISSION_MANAGER, FINAL_DECISION, token/latency và kết quả benchmark. Không chia sẻ log có dữ liệu cá nhân, secret hoặc thông tin bệnh nhân thật.
+Kết quả offline trên bundle: 44 ca scripted của Agent V4.2, 13 ca mock
+IPC/dialogue của Voice Bridge V3.2, 12 test framework Agent cũ. Các mô hình
+thật và Gazebo cần kiểm thử lại sau khi chuyển môi trường.
+
+Benchmark mô hình mock trước đây, không điều khiển ROS:
+
+```bash
+cd ~/Projects/mecanum_robot_ws/ai_agent
+python3 benchmark_qwen_extended.py
+```
+
+Log mới nằm trong `ai_agent/logs/qwen_live_*/trace.jsonl` hoặc
+`ai_agent/logs/voice_nav_*/trace.jsonl`. Các event quan trọng:
+
+- API_INPUT/API_OUTPUT: discovery, intent selection và tool results.
+- VOICE_AGENT_DECISION / MISSION_MANAGER: ý định, lựa chọn, policy, state.
+- CLARIFICATION_OPEN / CLARIFICATION_RESOLVED: ngữ cảnh câu hỏi lại.
+- PLAN_RESULT: planner status, path length, endpoint error.
+- VOICE_CONFIRMED / OPERATOR_CONFIRMED: xác nhận trước motion.
+- NAVIGATION_RESULT / RESPONSE: Action terminal result.
+
+Không commit trace người dùng, âm thanh, key API hoặc dữ liệu bệnh nhân.
+Chỉ bật `--vad-dump-dir` có chủ đích để debug local audio.
+
+### 14.10. Đóng gói và cập nhật GitHub
+
+Bản full ZIP chứa code và script nhập tài nguyên; **không chứa trọng số thực tế cho đến khi chạy `pack_voice_assets.py` trên laptop hiện tại**. `requirements.txt` và manifest cũng được tạo bởi bước này, không phải đã có sẵn trong ZIP.
+
+| Thành phần | Chính sách lưu trữ |
+|---|---|
+| Mã Agent, Voice Bridge, tool, script, README | Git |
+| ZipFormer encoder/decoder/joiner và tokens, Silero VAD, TinyVoca ONNX | Trọng số Git LFS, tokens/metadata Git |
+| TinyVoca source và LICENSE/NOTICE | Git, nếu giấy phép cho phép phân phối |
+| requirements.txt, manifest SHA-256 | Git |
+| Bản đồ 2D PGM/YAML và Semantic Map JSON | Git |
+| `.venv`, Ollama/Qwen weights, database RTAB-Map, logs, recordings, build/install | Không commit |
+
+Giữ remote hiện tại (không clone/force push). Kiểm tra quyền phân phối
+trọng số ZipFormer, Silero VAD, TinyVoca và source TinyVoca trước khi đưa
+lên GitHub; đừng xem việc có sẵn model trên máy là giấy phép phân phối.
+Giữ nguyên LICENSE/NOTICE và dẫn nguồn. Nếu thiếu quyền hoặc giấy phép
+chưa rõ, giữ asset tại chỗ đến khi xác minh. `ai_agent/.gitattributes`
+cấu hình Git LFS cho các file trọng số ONNX và sidecar; file tokens và
+metadata văn bản vẫn lưu Git thông thường. Kiểm tra dung lượng/quota LFS
+của tài khoản trước khi push.
+
+```bash
+cd ~/Projects/mecanum_robot_ws
+python3 ai_agent/pack_voice_assets.py --verify
+git remote -v
+git status -sb
+sudo apt install -y git-lfs
+git lfs install --local
+git add ai_agent/ README.md tools/semantic_map_editor.py tools/hospital_navigation_skill.py
+# Chỉ force-add thư mục model đã xác minh và map 2D, nếu root .gitignore chặn:
+git add -f ai_agent/models/
+git add -f maps/rtabmap/hospital_final.yaml maps/rtabmap/hospital_final.pgm \
+    maps/semantic/hospital_places.json
+git lfs ls-files
+git --no-pager diff --cached --stat
+git diff --cached --name-only
+```
+
+Kiểm tra chỉ có file cần thiết; không đưa .venv, Ollama weights, RTAB-Map
+database, log, audio thu âm hay build/install lên GitHub. Nếu model đã
+từng được stage như blob Git thông thường trước đó, kiểm tra
+`git lfs ls-files` và dùng `git add --renormalize ai_agent/models/`
+trước khi commit. Không tự viết lại lịch sử Git.
+
+```bash
+git commit --only -m "Integrate Nurse Robot AI agent and complete voice assets" -- \
+    ai_agent/ README.md tools/semantic_map_editor.py tools/hospital_navigation_skill.py \
+    maps/rtabmap/hospital_final.yaml maps/rtabmap/hospital_final.pgm \
+    maps/semantic/hospital_places.json
+git push origin main
+```
+
+Khi clone/cập nhật trên máy khác, cài git-lfs, chạy `git lfs pull` để
+nhận trọng số thật, xác minh bằng manifest, sau đó tạo venv.
+GitHub lưu model LFS qua blob riêng; không cần cài lại workspace
+ZipFormer/TinyVoca cũ. Chỉ giữ bản đồ 2D và semantic JSON để chạy AMCL/Nav2.
+Không đưa DB SLAM vào Git.
 
 ## 15. Tiến độ phát triển và bước tiếp theo
 
 | Block | Trạng thái hiện tại |
 |---|---|
 | Cơ khí/CAD + URDF V3 | Có mô hình và spawn Gazebo |
-| Đế mecanum, controller, odometry | Có nền tảng mô phỏng và bringup thật đời cũ |
-| LiDAR Pillar Filter, upright mapping pose | Đã kiểm thử |
-| RTAB-Map Fusion + occupancy export | Đã có bản đồ |
-| AMCL đa hướng | Đã chạy |
-| SmacPlanner2D + DWB + Inflation | Đã điều hướng mô phỏng, ưu tiên giữa hành lang |
-| D435 PointCloud + Voxel Layer | Đã tích hợp mô phỏng |
+| Đế mecanum, controller, odometry | Nền tảng mô phỏng và bringup thật đời cũ |
+| LiDAR Filter, upright mapping pose | Đã kiểm thử |
+| RTAB-Map Fusion + occupancy export | Đã có bản đồ 2D; không cần DB khi vận hành Nav2 |
+| AMCL, SmacPlanner2D, DWB, Voxel Layer | Đã chạy trong Gazebo |
 | Unified Navigation Launch | Đã khởi chạy |
-| Benchmark Localization/Nav2 | Sơ bộ trên laptop |
-| STT/TTS tiếng Việt | Prototype riêng |
-| LLM Qwen Mission Manager | Mock baseline 54/60, chưa kết nối ROS |
-| Semantic places / Semantic Map Memory | Tiếp theo |
-| Robot State & World State ROS adapters | Chưa tích hợp |
-| Navigation Skill Interface | Tiếp theo sau semantic places |
+| Benchmark Localization/Nav2 | Sơ bộ trên laptop, chưa đo Mini PC |
+| Semantic Map Editor / Memory | Đã gán 22 địa điểm tầng 1 |
+| Navigation Skill | Đã điều hướng qua terminal |
+| Qwen Agent V3.2 | Benchmark lịch sử 54/60 mock |
+| Qwen Navigation Agent V4.2 | Kết nối ROS, grounding, plan; hồi quy offline |
+| Voice Pipeline V3.2 | STT, TTS, lập đường đi đã có log thực tế; cần chạy lại vòng xác nhận/điều hướng với bản sửa mới |
+| Dialogue Manager | Chờ làm rõ và xác nhận; đã bổ sung bản sửa |
+| Đóng gói toàn bộ model giọng nói | Script đã chuẩn bị; cần nhập asset, tạo venv và xác minh trên máy người dùng |
+| Pin, E-stop, arm/gripper, world state động | Chưa kết nối đầy đủ |
 | Semantic perception, tìm/gắp/giao, docking | Chưa hoàn thiện |
 | Chạy dài hạn Mini PC / robot thật | Chưa xác nhận |
 
 ### Lộ trình ưu tiên
 
-1. Tạo semantic place database: phòng, quầy trực, kho, trạm sạc; đo pose thật trong `hospital_final` và xác minh ID.
-2. Tạo ROS adapter lấy state hợp lệ từ AMCL, Nav2, pin và chế độ robot; thêm thời điểm cập nhật và validity.
-3. Nối nhiệm vụ NAVIGATE đã qua Mission Manager với action `/navigate_to_pose` trong Gazebo. Kiểm thử cancel, mất localization, mode MAPPING, pin thấp và goal không hợp lệ. Chặn câu gộp nhiều điểm/vật trước khi execute.
-4. Test vòng khép kín: "Robot ơi, đưa tôi đến phòng 103" → grounding record → mission → task → Nav2 action → feedback/result → trả lời.
-5. Tích hợp STT/TTS và Dialogue Manager, dùng API LLM trên PC để giảm tải Mini PC.
-6. Bổ sung Semantic Perception và object memory theo RGB-D; kiểm tra confidence, freshness, vị trí quan sát cuối.
-7. Phát triển manipulation/docking có xác minh thao tác và cơ chế dừng an toàn.
-8. Hiệu chỉnh footprint, kiểm thử D435 ở các hướng di chuyển, vật cản động, benchmark dài hạn, sau đó mới đánh giá khả năng chuyển sang robot thật có giám sát.
+1. Nhập model và thư viện từ laptop vào `ai_agent/`, xác minh manifest, tạo venv từ requirements và kiểm tra chạy độc lập, không còn phụ thuộc workspace cũ.
+2. Kiểm thử end-to-end giọng nói trong Gazebo, đặc biệt chọn cầu thang, xác nhận, hủy, timeout và phản hồi kết quả thực tế; xác minh từng pose dừng.
+3. Bổ sung Robot State Interface đầy đủ và lớp quản lý nhiệm vụ/skill có timeout, ownership, cancel, kiểm tra độ mới dữ liệu và cơ chế an toàn độc lập.
+4. Semantic Perception với RGB-D và Object Memory; xây dựng kỹ năng nhận diện, tiếp cận, gắp, giao và xác minh.
+5. Mission nhiều bước, recovery, docking và sau đó mới xem xét chuyển tầng bằng thang máy.
+6. Đo CPU/RAM/latency dài hạn trên Mini PC khi chạy Navigation, perception và voice; LLM có thể giữ trên PC như dịch vụ API riêng. Hiệu chỉnh footprint và thử nghiệm an toàn trước robot thật.
 
-**Thứ tự V3 cho người mới:** cài/build → Gazebo V3 → RViz2/TF/scan → SLAM (nếu chưa có map) → export PGM/YAML → Localization → Nav2/Voxel → Semantic Mapping → AI Agent + ROS Skills.
-
-Không cần chạy RTAB-Map khi đã chuyển qua Navigation với bản đồ tĩnh. Không kết nối LLM prototype trực tiếp tới phần cứng khi chưa có bộ kiểm soát nhiệm vụ, kiểm tra trạng thái thực tế và các cơ chế an toàn.
-
-## AI Agent và điều khiển bằng giọng nói
-
-Xem [tài liệu AI Agent & Voice Navigation](ai_agent/README.md) để biết kiến trúc, cách khởi chạy và kiểm thử.
+**Thứ tự cho người mới:** cài ROS/build → Gazebo/RViz2 → dùng bản đồ 2D đã lưu → AMCL/Nav2/Voxel → Semantic Map → AI Agent text → Voice Agent. SLAM chỉ chạy khi cần xây dựng hoặc cập nhật bản đồ; không cần chạy RTAB-Map hoặc tải database 3D khi đã có bản đồ 2D. Không sử dụng AI Agent thử nghiệm để điều khiển robot thật.

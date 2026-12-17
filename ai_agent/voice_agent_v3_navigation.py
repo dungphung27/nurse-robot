@@ -182,8 +182,7 @@ def load_tts(args):
     import numpy as np
     import onnxruntime as ort
     import sounddevice as sd
-    # The voice application now lives in the Nurse Robot repo, but the
-    # third-party TinyVoca package and weights stay in their own checkout.
+    # TinyVoca source and its exact model are imported into the Nurse Robot repo.
     root = Path(args.tinyvoca_root).expanduser().resolve()
     src = root/'src'
     model = Path(args.tts_model).expanduser().resolve() if args.tts_model else root/'models/tiny-voca-v0.2.2.onnx'
@@ -1010,10 +1009,11 @@ def main():
     p.add_argument('--pulse-sink', default=None, help='PulseAudio sink name (pactl list short sinks)')
     p.add_argument('--mic-device', default=None, help='Audio input device name or index')
     p.add_argument('--mic-rate', type=int, default=16000, help='Mic sample rate (legacy VAD requires 16000)')
-    p.add_argument('--asr-dir', default=os.environ.get('NURSE_ASR_DIR','~/zipformer_ws/model'))
-    p.add_argument('--vad-model', default=os.environ.get('NURSE_VAD_MODEL','~/tinyvoca_ws/models/silero_vad.onnx'))
-    p.add_argument('--tinyvoca-root', default=os.environ.get('TINYVOCA_ROOT','~/tinyvoca_ws/tiny-voca-vi'))
-    p.add_argument('--tts-model', default=os.environ.get('NURSE_TTS_MODEL'), help='Override TinyVoca ONNX model path')
+    assets = Path(__file__).resolve().parent
+    p.add_argument('--asr-dir', default=os.environ.get('NURSE_ASR_DIR', str(assets/'models/zipformer')))
+    p.add_argument('--vad-model', default=os.environ.get('NURSE_VAD_MODEL', str(assets/'models/vad/silero_vad.onnx')))
+    p.add_argument('--tinyvoca-root', default=os.environ.get('TINYVOCA_ROOT', str(assets/'vendor/tiny-voca-vi')))
+    p.add_argument('--tts-model', default=os.environ.get('NURSE_TTS_MODEL', str(assets/'models/tinyvoca/tiny-voca-v0.2.2.onnx')), help='Override TinyVoca ONNX model path')
     p.add_argument('--stt-threads', type=int, default=2)
     p.add_argument('--vad-threads', type=int, default=1)
     p.add_argument('--vad-threshold', type=float, default=0.5)

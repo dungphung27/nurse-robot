@@ -1,0 +1,78 @@
+{
+  "schema_version": 1,
+  "python_version": "3.10.12",
+  "files": {
+    "models/tinyvoca/tiny-voca-v0.2.2.onnx": {
+      "bytes": 14328012,
+      "sha256": "5364cbf35cd55d7546dce91d6d48b93a67c2bd2426bd952ab267362c07b8915c"
+    },
+    "models/vad/silero_vad.onnx": {
+      "bytes": 643854,
+      "sha256": "9e2449e1087496d8d4caba907f23e0bd3f78d91fa552479bb9c23ac09cbb1fd6"
+    },
+    "models/zipformer/README.md": {
+      "bytes": 89,
+      "sha256": "25ef401db87cfa8025c7241a4b5eaa53835b84358177e1e70a3c98393e83a0bd"
+    },
+    "models/zipformer/decoder.onnx": {
+      "bytes": 5165084,
+      "sha256": "cf2aa385b82c9d5d40cd29c3188af52d0249b3b78f0d4b7eb84ad502d50c7e7f"
+    },
+    "models/zipformer/encoder.int8.onnx": {
+      "bytes": 27699063,
+      "sha256": "8ef5286dd427eb108055c2ddc1982aa31e544706072d5ea228729292dacade68"
+    },
+    "models/zipformer/joiner.int8.onnx": {
+      "bytes": 1033417,
+      "sha256": "7311d2e17b810ecea515d79c71cc4668af8759256a06fa01d27047772320c821"
+    },
+    "models/zipformer/tokens.txt": {
+      "bytes": 23238,
+      "sha256": "ca8171f8bbd516c050b627582f2125c8f5f1f6ed967ab41b0fa9aae2cf61b492"
+    },
+    "requirements.txt": {
+      "bytes": 349,
+      "sha256": "ff71f27d8287fd65fd2daec8adc54341178cab916d31d1ed9e8a2de6a52afe32"
+    },
+    "vendor/tiny-voca-vi/LICENSE": {
+      "bytes": 11358,
+      "sha256": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30"
+    },
+    "vendor/tiny-voca-vi/README.md": {
+      "bytes": 9771,
+      "sha256": "9f866c2d3a2c0ae3d9aaa1b35776958b5102db62e8550ab2a57fb4bf25a45ebe"
+    },
+    "vendor/tiny-voca-vi/pyproject.toml": {
+      "bytes": 851,
+      "sha256": "c340bb8e09c31e92fe70fc42084abfbb26414a5856e378af2b0e2900c3b77e70"
+    },
+    "vendor/tiny-voca-vi/src/tiny_voca_vi/__init__.py": {
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "vendor/tiny-voca-vi/src/tiny_voca_vi/align.py": {
+      "bytes": 8685,
+      "sha256": "aa6bfaa767d501428782c8f40a8c85c98afa2d1cd094a1e4fd1ce0df1d916897"
+    },
+    "vendor/tiny-voca-vi/src/tiny_voca_vi/blocks.py": {
+      "bytes": 7818,
+      "sha256": "1e7ce92d56324e15c1414353876edd6f04b5cac506bbc92f89197034b135fa98"
+    },
+    "vendor/tiny-voca-vi/src/tiny_voca_vi/en_lexicon.txt": {
+      "bytes": 750523,
+      "sha256": "91031b4b6513ab1d1746e001528bf8103c1f772eb009c01d1395039cef52ccf6"
+    },
+    "vendor/tiny-voca-vi/src/tiny_voca_vi/g2p.py": {
+      "bytes": 30515,
+      "sha256": "bfc5e3d0afd3de264be0e2994e409a6cd0a33beff4c59096ef3f99236bc50072"
+    },
+    "vendor/tiny-voca-vi/src/tiny_voca_vi/lexicon.py": {
+      "bytes": 11652,
+      "sha256": "9cd5e6d167b0f3147d35ddef0c334c4850bac96f2b754f5e744124bfa93be7a5"
+    },
+    "vendor/tiny-voca-vi/src/tiny_voca_vi/model.py": {
+      "bytes": 24467,
+      "sha256": "120cc70d0858259cfed941756cca4e745e69b529f287fb1871e233e456ffa052"
+    }
+  }
+}

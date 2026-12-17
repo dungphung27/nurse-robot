@@ -14,3 +14,8 @@ venv/
 *.pcm
 *.db
 aec_test/
+# Allow the selected bundled model weights; other checkpoints stay ignored.
+!models/**/*.onnx
+!models/**/*.onnx.data
+!models/**/*.bin
+.voice-pack-*/
