@@ -1,12 +1,27 @@
-# Nurse Robot — Robot di động Mecanum 4 bánh (ROS 2 Humble)
+# Nurse Robot — Robot trợ lý điều dưỡng Mecanum 4 bánh / Nurse Robot V3 (ROS 2 Humble)
 
 > **Tài liệu bắt đầu từ số 0** · Ubuntu 22.04 · ROS 2 Humble · Gazebo Classic 11 · RViz2  
 > Repository: <https://github.com/dungphung27/nurse-robot>  
-> Cập nhật tài liệu: 20/11/2026. Nội dung được đối chiếu với mã nguồn trên nhánh `main` tại thời điểm kiểm tra; việc chạy trên một máy mới vẫn phải được xác nhận bằng các bước kiểm tra ở dưới.
+> Cập nhật: 17/12/2026. Phần nền tảng (mục 0–9) kế thừa tài liệu đã đối chiếu mã nguồn ngày 20/11/2026; phần V3 (mục 10–15) bổ sung theo log và kiểm thử mới. Việc chạy trên máy mới vẫn phải được xác nhận.
+
+## Đọc nhanh — phiên bản hiện tại
+
+Đây là bản cập nhật nối tiếp README nền tảng, giữ cả hướng dẫn Gazebo/RViz2 đời cũ và robot thật. Phần II bổ sung **Nurse Robot V3**, SLAM Fusion, AMCL, Nav2, Voxel Layer và kiến trúc AI Agent.
+
+| Môi trường | ROS domain | Hướng dẫn |
+|---|---:|---|
+| Mô phỏng nền tảng: hành lang / khúc / bệnh viện cũ | 31 | Mục 0–9 |
+| Mô phỏng Nurse Robot V3: SLAM / Localization / Navigation | 34 | [Mục 10–13](#nurse-v3) |
+| Robot thật nền tảng / bringup OpenCR | 30 | Mục 7 |
+| AI Agent Qwen + Ollama | Prototype riêng, không điều khiển ROS | [Mục 14](#nurse-ai-agent) |
+
+**Trạng thái hiện tại:** SLAM đã có bản đồ; AMCL, Nav2, D435 Voxel Layer và launch tổng hợp đã chạy trên Gazebo. Qwen Mission Manager đã benchmark mock; chưa nối LLM với action Nav2 hoặc phần cứng.
+
+---
 
 ## 0. Đọc trước khi bắt đầu: có HAI hệ thống khác nhau
 
-Dự án có **một robot thật** (Mini PC + OpenCR + động cơ + encoder + IMU + RPLIDAR C1) và **một robot mô phỏng** (Gazebo Classic + RViz2) dùng chung một repository nhưng **không dùng chung cấu hình ROS khi đang chạy**.
+Dự án có **một robot thật** (Mini PC + OpenCR + động cơ + encoder + IMU + RPLIDAR C1) và **một robot mô phỏng** (Gazebo Classic + RViz2) dùng chung một repository nhưng **không dùng chung cấu hình ROS khi đang chạy**. Bảng sau mô tả cấu hình nền tảng trước V3; đối với V3 sử dụng mô phỏng Domain 34 ở mục 11–13.
 
 | | **Mô phỏng trên PC** | **Robot thật trên Mini PC** |
 |---|---|---|
@@ -28,11 +43,13 @@ Dự án có **một robot thật** (Mini PC + OpenCR + động cơ + encoder + 
 - Bridge ROS 2 ↔ OpenCR, thuật toán điều khiển động cơ và đọc encoder cho robot thật.
 - EKF kết hợp vận tốc wheel odometry và tốc độ quay IMU trên robot thật.
 
-**Phân biệt giới hạn:** plugin `gazebo_ros_planar_move` dịch chuyển thân robot trên mặt phẳng. Bánh Mecanum được quay để *hiển thị*, không phải mô phỏng đầy đủ lực ma sát/con lăn. Các chức năng Nav2/SLAM có liên quan đến robot thật, nhưng repository này **chưa cung cấp một quy trình Nav2 hoàn chỉnh, sẵn chạy trên máy mới**. Không nên coi Nav2 là thành phần tự động được khởi chạy bởi ba World.
+**Phân biệt giới hạn:** plugin `gazebo_ros_planar_move` dịch chuyển thân robot trên mặt phẳng. Bánh Mecanum được quay để *hiển thị*, không phải mô phỏng đầy đủ lực ma sát/con lăn. Ba World nền tảng không tự khởi chạy Nav2. Phiên bản Nurse Robot V3 đã bổ sung SLAM và launch Nav2 trên bản đồ bệnh viện đã lưu (mục 12–13); vẫn chưa xác nhận clean install trên máy mới hay Navigation an toàn trên robot thật.
 
 ---
 
 ## 1. Cấu trúc dự án
+
+Cây dưới đây mô tả cấu trúc nền tảng trước V3. Các package, config, maps, CAD và launch được bổ sung trong V3 nằm tại mục 10.3.
 
 ```text
 nurse-robot/                           # Thư mục Git có thể đặt tên mecanum_robot_ws
@@ -78,7 +95,7 @@ nurse-robot/                           # Thư mục Git có thể đặt tên me
 
 `build/`, `install/`, `log/` do `colcon` tạo tại máy cục bộ; **không đưa lên GitHub**. Những thư mục rỗng có thể không xuất hiện trên Git vì Git chỉ theo dõi file.
 
-### Vai trò của năm package ROS 2
+### Vai trò của năm package ROS 2 nền tảng
 
 | Package | Chức năng | Chế độ |
 |---|---|---|
@@ -88,7 +105,7 @@ nurse-robot/                           # Thư mục Git có thể đặt tên me
 | `mecanum_driver_bridge` | Nhận/gửi Serial OpenCR, công bố IMU, odometry, encoder | Robot thật |
 | `mecanum_bringup` | Khởi động node robot thật, RPLIDAR, EKF | Robot thật |
 
-**Các URDF đang sử dụng:**
+**Các URDF của mô hình nền tảng (không phải URDF Nurse Robot V3):**
 
 | Công việc | URDF |
 |---|---|
@@ -254,6 +271,8 @@ export GAZEBO_MODEL_PATH="$SIM_SHARE/models/hospital:${GAZEBO_MODEL_PATH:-}"
 ---
 
 ## 4. Cách khởi động Gazebo + RViz2: một lệnh cho từng World
+
+Phần này dành cho các world nền tảng ở Domain 31. Để chạy mô hình Nurse Robot V3 hiện tại, theo mục 11 hoặc launch tổng hợp mục 13.2.
 
 ### 4.1. Thiết lập môi trường mô phỏng
 
@@ -422,6 +441,8 @@ Trong mô phỏng, Safe Command Relay nhận `/cmd_vel`, giới hạn gia tốc,
 
 ## 6. Hệ tọa độ TF: mô phỏng khác robot thật
 
+Các sơ đồ trong mục 6 mô tả URDF nền tảng, không thay thế cây TF của V3 ở mục 10.2.
+
 ### 6.1. TF của Gazebo + RViz2 (Domain 31)
 
 ```text
@@ -586,7 +607,7 @@ RViz2 dùng **Fixed Frame=`odom`**, RobotModel từ `/robot_description`, TF, La
 
 ### 7.6. Chú ý về Nav2/SLAM
 
-Một số file launch cũ (`real_robot.launch.py`, `real_robot_slam.launch.py`) còn phụ thuộc `mecanum_description` hoặc cấu hình không tương đương `real_robot_new.launch.py`. Các file này là **legacy/experimental** cho đến khi được chuẩn hóa và kiểm chứng. Không chạy chúng thay thế launch chính theo suy đoán. Nav2/SLAM cần thêm phụ thuộc, map, cấu hình frame và controller tương thích; chưa được tích hợp như một nút khởi động mặc định của World bệnh viện trong repository này.
+Một số file launch cũ (`real_robot.launch.py`, `real_robot_slam.launch.py`) còn phụ thuộc `mecanum_description` hoặc cấu hình không tương đương `real_robot_new.launch.py`. Các file này là **legacy/experimental** cho đến khi được chuẩn hóa và kiểm chứng. Không chạy chúng thay thế launch chính theo suy đoán. Nav2/SLAM cần thêm phụ thuộc, map, cấu hình frame và controller tương thích. Ba World nền tảng vẫn không tự khởi chạy Nav2; launch V3 tổng hợp đã được bổ sung cho mô phỏng (mục 13.2), chưa xác nhận dùng trực tiếp trên robot thật.
 
 ---
 
@@ -663,3 +684,970 @@ git push
 ---
 
 **Thứ tự khuyến nghị cho người mới:** cài Ubuntu/ROS → clone → build 3 package mô phỏng → kiểm tra model bệnh viện (`--check`) → source môi trường Domain 31 → chạy `corridor.launch.py` → chạy `khuc.launch.py` → thêm model path và chạy `hospital.launch.py` → kiểm tra RViz/TF/topic → **chỉ sau đó** tìm hiểu robot thật Domain 30 và OpenCR.
+
+---
+
+<a id="nurse-v3"></a>
+
+# PHẦN II — NURSE ROBOT V3 (CẬP NHẬT 17/12/2026)
+
+Các mục 0–9 ở trên giữ lại quy trình nền tảng của đế mecanum, các world cũ và robot thật. Phần dưới đây mô tả phiên bản V3 đang được phát triển và kiểm thử trên laptop, với hệ thống SLAM, AMCL, Navigation, D435 Voxel Layer và AI Agent. **Domain 34 dành cho mô phỏng V3; Domain 31 dành cho mô phỏng nền tảng; Domain 30 dành cho robot thật.** Không trộn các pipeline có cùng tên topic/TF.
+
+## 10. Mô hình Nurse Robot V3
+
+### 10.1. Mục tiêu và bố trí cơ khí
+
+Nurse Robot V3 là robot trợ lý điều dưỡng di động đa hướng. Thiết kế hướng tới vận chuyển vật tư, dẫn đường, nhận biết và tìm vật, hỗ trợ tương tác trong khu vực bệnh viện. Các chức năng y tế, thao tác trực tiếp với bệnh nhân và vận hành tự động trong cơ sở thật chưa được chứng minh an toàn.
+
+| Cụm | Mô tả |
+|---|---|
+| Đế di động | Bốn bánh mecanum cho chuyển động dọc, ngang và quay tại chỗ: `vx`, `vy`, `wz`. |
+| Thân robot | Kết cấu nhiều tầng, khoang chứa vật tư, ngăn kéo trên và cửa dưới trong mô hình CAD V3. |
+| Cụm nâng | Cột nâng và carriage để điều chỉnh vị trí làm việc của cánh tay. |
+| Cánh tay | OpenManipulator-X, gripper và end-effector; tư thế mapping được chỉnh dựng đứng để giảm che khuất D435. |
+| LiDAR 2D | RPLIDAR C1; mặt phẳng scan mô phỏng cách `base_footprint` khoảng 0,265 m. |
+| Camera đầu robot | Intel RealSense D435 RGB-D, dùng RGB, depth và PointCloud. |
+| Camera cổ tay | Leap Motion V1, thử nghiệm stereo IR cho nhận biết cự ly gần / thao tác gắp; chưa tích hợp hoàn chỉnh. |
+| Camera docking | Camera riêng phục vụ nghiên cứu docking; chưa có pipeline docking đã xác minh. |
+| IMU và encoder | Cung cấp thông tin chuyển động cho odometry; cấu hình EKF của robot thật tham khảo mục 7. |
+| Cảm biến khác | Mô hình có frame `c1001_link`; chưa coi dữ liệu cảm biến này là một phần của Localization/Nav2 đã kiểm chứng. |
+| Hệ tính toán | PC phát triển chạy Gazebo và có GPU; Mini PC Ryzen 3 5300U (CPU-only) là mục tiêu robot thật. Coral USB TPU dự kiến hỗ trợ nhận dạng. |
+
+Kích thước footprint hiện dùng trong Nav2 được kế thừa từ cấu hình đế mecanum (0,46 × 0,43 m), **chưa xác nhận là kích thước bao ngoài thật của Nurse Robot V3**. Cần đo lại cả thân, phụ kiện và tư thế cánh tay trước khi dùng cho robot vật lý. Không suy diễn độ an toàn từ mô phỏng planar-move.
+
+### 10.2. CAD, URDF và controller
+
+Tài liệu CAD/mesh của V3 nằm trong:
+
+```text
+hardware/nurse_robot_cad/
+├── Nurse_Robot_V3.FCStd
+├── nurse_base.urdf
+├── open_manipulator_x.urdf
+└── exports/visual/
+```
+
+Package `src/nurse_robot_description/` là package mô tả và khởi động mô hình V3. Các URDF và launch của đế đời cũ trong mục 1 vẫn có vai trò kiểm thử nền tảng, nhưng không thay thế trực tiếp cho V3.
+
+Nhóm frame/link quan trọng của V3 (rút gọn từ log Robot State Publisher):
+
+```text
+odom
+└── base_footprint
+    └── base_link
+        ├── lidar_scan_frame
+        ├── imu_link
+        ├── body_link
+        ├── head_link / d435_link / d435_optical_frame
+        ├── dock_camera_link / dock_camera_optical_frame
+        ├── lift_column_link / lift_carriage_link
+        ├── arm_mount_link / link1 ... link5 / end_effector_link
+        ├── gripper_left_link / gripper_right_link
+        ├── upper_drawer_link / lower_left_door_link / lower_right_door_link
+        └── c1001_link
+```
+
+Sơ đồ minh họa nhóm frame, không phải khai báo chính xác toàn bộ quan hệ parent-child của từng link. Khi chạy Localization, AMCL cung cấp thêm cạnh `map → odom`. Các controller mô phỏng đã xuất hiện gồm `arm_controller`, `body_controller`, `gripper_controller` và `joint_state_broadcaster`.
+
+### 10.3. Những file mới bổ sung vào repository
+
+```text
+src/
+├── nurse_robot_description/        # Mô hình và launch V3
+└── leap_stereo_camera/             # Thử nghiệm stereo camera cổ tay
+
+hardware/nurse_robot_cad/           # FreeCAD, URDF và mesh V3
+config/
+├── amcl_hospital_test.yaml         # Cấu hình định vị thử nghiệm ban đầu
+├── nav2_hospital_sim.yaml          # Kế thừa cấu hình mecanum cũ
+├── nav2_hospital_center.yaml       # Tối ưu đường đi giữa hành lang
+└── nav2_hospital_voxel.yaml        # Cấu hình Navigation đang sử dụng
+launch/
+└── nurse_hospital_navigation.launch.py
+tools/
+└── d435_nav_cloud.py               # Giảm mật độ PointCloud và giới hạn 5 Hz
+maps/rtabmap/
+├── hospital_final.pgm
+└── hospital_final.yaml
+```
+
+Các tài liệu `LEAP_*.md` ghi lại thử nghiệm IR stereo, hiệu chuẩn, rectification, SGBM, lọc depth và texture của Leap Motion. Phụ thuộc Leap Motion bên ngoài (`third_party/leap-motion-linux-revival`, `third_party/leapc-python-bindings`) và dataset/calibration riêng có thể cần phục hồi trên máy mới. Không coi các tài liệu thử nghiệm này là pipeline thao tác gắp đã kiểm chứng.
+
+## 11. Chạy Nurse Robot V3 trong Gazebo và RViz2
+
+### 11.1. Chuẩn bị môi trường
+
+Sử dụng Ubuntu 22.04, ROS 2 Humble, Gazebo Classic 11, RViz2. Cần các dependency ROS 2 mô tả robot, Gazebo ROS, ros2_control, laser_filters, RTAB-Map, Nav2 và Python NumPy/PyYAML tương thích. Package và phụ thuộc của phần robot thật/Leap Motion có thể cần cài riêng như lưu ý ở mục 2.
+
+Với workspace đã clone:
+
+```bash
+cd ~/Projects/mecanum_robot_ws
+source /opt/ros/humble/setup.bash
+
+colcon list
+# Build các package mô phỏng cần thiết sau khi đã cài dependency
+colcon build --symlink-install --packages-up-to nurse_robot_description mecanum_simulation
+
+source install/setup.bash
+
+ros2 pkg prefix nurse_robot_description
+ros2 pkg prefix mecanum_simulation
+ros2 pkg prefix rtabmap_launch
+ros2 pkg prefix nav2_bringup
+```
+
+Nếu thiếu package, kiểm tra dependency trong `package.xml` và cài driver/plugin tương thích. Chưa xác nhận clean install toàn bộ workspace trên một máy mới; không bỏ qua lỗi dependency để coi build đã hoàn tất. Các package phụ thuộc RTAB-Map/Nav2 bên ngoài cần có sẵn trước khi thực hiện các mục tương ứng.
+
+### 11.2. Môi trường V3 — mỗi terminal
+
+```bash
+source /opt/ros/humble/setup.bash
+source ~/Projects/mecanum_robot_ws/install/setup.bash
+export ROS_DOMAIN_ID=34
+export ROS_LOCALHOST_ONLY=1
+```
+
+Không dùng script `sim_env.sh` của mục 4 sau khối lệnh này, vì script cũ đặt Domain 31.
+
+### 11.3. Terminal 1 — khởi động Gazebo (đã chạy thành công)
+
+```bash
+source /opt/ros/humble/setup.bash
+source ~/Projects/mecanum_robot_ws/install/setup.bash
+
+export ROS_DOMAIN_ID=34
+export ROS_LOCALHOST_ONLY=1
+
+HOSPITAL_PKG=$(ros2 pkg prefix --share mecanum_simulation)
+export GAZEBO_MODEL_PATH="$HOSPITAL_PKG/models/hospital:$HOSPITAL_PKG/models:${GAZEBO_MODEL_PATH:-}"
+
+ros2 launch nurse_robot_description simulation.launch.py \
+    world:="$HOSPITAL_PKG/worlds/hospital.world" \
+    x:=0.0 \
+    y:=2.0 \
+    z:=0.151 \
+    yaw:=0.0 \
+    mapping_pose:=true \
+    scan_filter:=true \
+    control_gui:=true
+```
+
+Lưu ý đường dẫn `models/hospital`: nếu thiếu, Gazebo có thể tải world chậm hoặc không tìm được model. Chờ robot spawn và các controller khởi động; không kết luận lỗi chỉ vì Robot State Publisher đang in tên link. Cảnh báo KDL về inertia của root link từng xuất hiện nhưng không ngăn các lần mô phỏng thành công.
+
+`mapping_pose:=true` đặt tư thế cánh tay phục vụ quan sát D435; `scan_filter:=true` kích hoạt đường dữ liệu `/scan → /scan_filtered`. Không hiểu nhầm rằng hai tùy chọn này tự khởi chạy SLAM.
+
+### 11.4. Terminal 2 — xem robot và cảm biến trong RViz2
+
+Sau khi source môi trường Domain 34 ở mục 11.2:
+
+```bash
+rviz2 --ros-args -p use_sim_time:=true
+```
+
+| Display | Khi chỉ chạy Gazebo | Khi đã chạy SLAM/AMCL |
+|---|---|---|
+| Fixed Frame | `odom` | `map` (sau khi có TF phù hợp) |
+| RobotModel | Topic `/robot_description` | Giữ nguyên |
+| TF | Bật | Bật |
+| LaserScan | `/scan_filtered`, Best Effort | Giữ nguyên |
+| PointCloud2 | `/d435/points` nếu cần debug | `/d435/points_nav` khi dùng Voxel |
+| Map | Tắt | OccupancyGrid của SLAM hoặc `/map` của Map Server |
+| Map QoS | — | Reliable, Transient Local |
+
+Không bật hiển thị PointCloud 3D toàn bộ bản đồ dài hạn trên máy ít RAM nếu không cần. Gazebo và RViz2 là hai thành phần khác nhau: Gazebo mô phỏng môi trường, RViz2 hiển thị dữ liệu ROS.
+
+Kiểm tra trước khi Mapping/Localization:
+
+```bash
+ros2 topic list
+timeout 6s ros2 topic hz /scan_filtered
+timeout 6s ros2 topic hz /odom
+timeout 5s ros2 run tf2_ros tf2_echo odom base_footprint
+timeout 5s ros2 run tf2_ros tf2_echo base_footprint lidar_scan_frame
+```
+
+Kết quả đã đo: scan ~9,92 Hz, odometry ~29,21 Hz; LiDAR cách gốc footprint khoảng `(-0.034, 0.022, 0.265)` m, không xoay tương đối trong log kiểm tra.
+
+## 12. Chế độ SLAM — RTAB-Map Fusion LiDAR + D435
+
+### 12.1. Pipeline Mapping
+
+```mermaid
+flowchart LR
+    L["LiDAR 2D"] --> SF["Pillar filter"]
+    C["D435 RGB + Depth + CameraInfo"] --> SYNC["Sensor sync"]
+    SF --> SYNC
+    O["Odometry / TF"] --> RT["RTAB-Map"]
+    SYNC --> RT
+    RT --> G["Pose graph / loop closure"]
+    G --> DB["RTAB-Map database"]
+    DB --> GRID["Regenerate occupancy grid"]
+    GRID --> MAP["PGM + YAML"]
+```
+
+RTAB-Map sử dụng RGB-D và LiDAR đã lọc, tương quan với odometry để tạo pose graph, tối ưu loop closure và lưu dữ liệu phục vụ tái tạo bản đồ. Occupancy grid 2D là dữ liệu cho Navigation; database 3D còn giữ thông tin quan sát, pose graph và dữ liệu có ích cho phát triển bộ nhớ không gian.
+
+- **Mapping là chế độ riêng.** Chỉ chạy mô phỏng/cảm biến cần thiết và RTAB-Map; không chạy song song AMCL, Map Server Navigation, LLM và các chức năng không liên quan.
+- Scan các góc bị cột robot che phải được xử lý đúng, không coi các góc không quan sát được là vùng trống.
+- Ray Tracing cập nhật khoảng không quan sát theo tia. Ô chưa có bằng chứng không tự động thành free; việc chiếu dữ liệu 3D xuống lưới 2D và ngưỡng chiều cao ảnh hưởng đến mức chi tiết/chướng ngại trong bản đồ.
+- Bản đồ tĩnh không biểu diễn chắc chắn vị trí người/vật động trong tương lai. Vật cản tức thời cần costmap và perception riêng.
+
+### 12.2. Terminal SLAM (tái lập cấu hình log CPU-only)
+
+Chạy Gazebo V3 theo mục 11.3. Trong terminal riêng, source Domain 34 theo mục 11.2.
+
+Kiểm tra các launch argument của bản RTAB-Map đã cài:
+
+```bash
+ros2 launch rtabmap_launch rtabmap.launch.py --show-args
+```
+
+Lệnh bên dưới tái lập remapping và các tham số đã xuất hiện trong log SLAM CPU-only. Cấu hình frame/sync dùng TF odometry hiện tại và là cấu hình khởi đầu, không phải bản sao byte-for-byte toàn bộ launch command cũ. Điều chỉnh tên argument nếu release RTAB-Map tại máy khác không tương thích. Dùng đường dẫn database mới để tránh ghi đè bản đồ cũ.
+
+```bash
+WS="$HOME/Projects/mecanum_robot_ws"
+mkdir -p "$WS/maps/rtabmap"
+DB="$WS/maps/rtabmap/hospital_cpu_$(date +%Y%m%d_%H%M%S).db"
+
+ros2 launch rtabmap_launch rtabmap.launch.py \
+    use_sim_time:=true \
+    frame_id:=base_footprint \
+    odom_frame_id:=odom \
+    odom_topic:=/odom \
+    visual_odometry:=false \
+    icp_odometry:=false \
+    subscribe_rgb:=true \
+    depth:=true \
+    subscribe_scan:=true \
+    approx_sync:=true \
+    rgb_topic:=/d435/image_raw \
+    depth_topic:=/d435/depth/image_raw \
+    camera_info_topic:=/d435/camera_info \
+    scan_topic:=/scan_filtered \
+    database_path:="$DB" \
+    rtabmap_viz:=false \
+    rviz:=false \
+    rtabmap_args:="--Reg/Strategy 2 \
+    --Reg/Force3DoF true \
+    --Mem/IncrementalMemory true \
+    --RGBD/LinearUpdate 0.15 \
+    --RGBD/AngularUpdate 0.15 \
+    --Rtabmap/DetectionRate 1 \
+    --Rtabmap/MemoryThr 0 \
+    --Rtabmap/TimeThr 0 \
+    --Grid/Sensor 2 \
+    --Grid/3D true \
+    --Grid/RayTracing false \
+    --Grid/CellSize 0.05 \
+    --Grid/DepthDecimation 4 \
+    --Grid/Scan2dUnknownSpaceFilled false"
+```
+
+| Tham số | Ý nghĩa trong baseline |
+|---|---|
+| `Reg/Strategy=2` | Kết hợp visual và ICP registration trong RTAB-Map. |
+| `Reg/Force3DoF=true` | Ràng buộc chuyển động đăng ký trong mặt phẳng. |
+| `Grid/Sensor=2` | Tạo occupancy từ LiDAR và depth (fusion). |
+| `Grid/3D=true` | Tạo local occupancy grid 3D trước khi sinh lưới 2D. |
+| `Grid/DepthDecimation=4` | Giảm mật độ điểm depth. |
+| `Grid/CellSize=0.05` | Độ phân giải occupancy 5 cm. |
+| `Rtabmap/DetectionRate=1` | Tần số xử lý tối đa mục tiêu khoảng 1 Hz. |
+| `Grid/RayTracing=false` | Baseline giảm chi phí/mất chi tiết đã thử; có thể regenerate grid offline để so sánh. |
+| `Grid/Scan2dUnknownSpaceFilled=false` | Không yêu cầu lấp đầy các vùng scan unknown theo tùy chọn này. |
+
+Đây là baseline khảo sát, không phải cấu hình tối ưu cho mọi world. `MemoryThr=0` và `TimeThr=0` không đặt giới hạn bộ nhớ/thời gian bằng hai tham số này; database/RAM có thể tăng đáng kể trong lần mapping dài.
+
+### 12.3. Điều khiển quét và lưu bản đồ
+
+1. Dùng bảng điều khiển mô phỏng để di chuyển chậm qua hành lang, phòng, các ngã rẽ; quay lại khu đã quét để tạo cơ hội loop closure.
+2. Quan sát occupancy grid 2D trên RViz2. Xác định đúng topic OccupancyGrid:
+
+```bash
+ros2 topic list -t | grep 'nav_msgs/msg/OccupancyGrid'
+```
+
+3. Nếu muốn lưu occupancy online trước khi tắt, xác định topic thực tế (ví dụ `/rtabmap/map` nếu có). Tại terminal khác có cùng môi trường, dùng tên candidate mới:
+
+```bash
+WS="$HOME/Projects/mecanum_robot_ws"
+MAP_TOPIC=/rtabmap/map   # đổi theo topic thực tế tìm được ở trên
+CANDIDATE="$WS/maps/rtabmap/hospital_candidate_$(date +%Y%m%d_%H%M%S)"
+
+ros2 run nav2_map_server map_saver_cli -f "$CANDIDATE" \
+    --ros-args -p use_sim_time:=true -r map:="$MAP_TOPIC"
+```
+
+4. Dừng robot và kết thúc RTAB-Map bằng Ctrl+C, chờ quá trình lưu database/long-term memory. Đã từng gặp launch escalation SIGTERM sau 5 giây nên không mặc định mọi lần tắt đều lưu hoàn chỉnh; kiểm tra integrity sau khi tiến trình thật sự dừng.
+5. Mở bản sao database bằng RTAB-Map Database Viewer (nếu bộ công cụ này đã được cài):
+
+```bash
+# DB là đường dẫn database đã hoàn thành ở bước Mapping.
+cp -p "$DB" "${DB%.db}_working.db"
+rtabmap-databaseViewer "${DB%.db}_working.db"
+```
+
+Regenerate occupancy grid trên bản working, đối chiếu các tùy chọn grid/ray tracing và export PGM/YAML. Nếu chỉnh grid offline, thực hiện regenerate trước khi export lại; không ghi đè bản đồ Navigation tốt đang dùng cho tới khi đã kiểm tra kết quả. Giữ cặp PGM/YAML cùng thư mục và tên image trong YAML trỏ đúng file PGM.
+
+### 12.4. Kiểm tra integrity và kết quả đã đo
+
+```bash
+python3 - "$DB" <<'PY'
+import sqlite3, sys
+from pathlib import Path
+
+with sqlite3.connect(
+    Path(sys.argv[1]).resolve().as_uri() + "?mode=ro", uri=True
+) as con:
+    print("Integrity:", con.execute("PRAGMA quick_check").fetchall())
+    for table in ("Node", "Data", "Link"):
+        print(table, con.execute(f'SELECT COUNT(*) FROM "{table}"').fetchone()[0])
+PY
+```
+
+Kết quả CPU-only ngày 16/12:
+
+| Chỉ số | Giá trị |
+|---|---:|
+| RTAB-Map processing time | ~0,42–0,44 s/update |
+| Tần số mục tiêu | 1 Hz |
+| Database | ~3,8 GiB |
+| Node / Data | 5.560 / 5.560 |
+| Link | 23.954 |
+| SQLite quick_check | ok |
+
+Database kiểm tra mang tên `hospital_cpu_20261216_003855.db`. Bản đồ 2D cuối được lưu riêng ở `maps/rtabmap/hospital_final.pgm` và `hospital_final.yaml`; không giả định nó bắt buộc xuất từ đúng database CPU-only nói trên. Database cỡ GiB không đưa vào Git, lưu và sao lưu ở máy Mapping.
+
+Bản đồ cuối dùng cho Navigation:
+
+```yaml
+image: hospital_final.pgm
+resolution: 0.05
+origin: [-13.0447, -35.5203, 0.0]
+negate: 0
+occupied_thresh: 0.5
+free_thresh: 0.196
+```
+
+**Không chạy lại SLAM nếu đã có bản đồ này và môi trường không thay đổi đáng kể.** Khi chuyển sang Localization, tắt RTAB-Map để tránh hai node cùng phát TF `map → odom`.
+
+Tài liệu RTAB-Map upstream: <https://github.com/introlab/rtabmap_ros/tree/ros2/rtabmap_launch>.
+
+## 13. Localization và Navigation trên bản đồ đã lưu
+
+### 13.1. Kiến trúc Navigation V3
+
+```mermaid
+flowchart TD
+    L["LiDAR /scan"] --> F["Scan Pillar Filter"]
+    F --> S["/scan_filtered"]
+    D["D435 /d435/points"] --> P["PointCloud filter 5 Hz"]
+    P --> PC["/d435/points_nav"]
+    O["Odometry TF"] --> A["AMCL - OmniMotionModel"]
+    S --> A
+    M["hospital_final.yaml + PGM"] --> MS["Map Server"]
+    MS --> A
+    MS --> GC["Global Costmap: Static + Obstacle + Inflation"]
+    S --> GC
+    A --> POSE["map / odom / base_footprint"]
+    POSE --> GC
+    GC --> GP["SmacPlanner2D"]
+    S --> LC["Local Costmap: Obstacle + Inflation"]
+    PC --> V["Voxel Layer"]
+    V --> LC
+    GP --> DW["DWB Controller"]
+    POSE --> DW
+    LC --> DW
+    DW --> VS["Velocity Smoother"]
+    VS --> CV["/cmd_vel"]
+    CV --> SIM["Mecanum interface / simulation relay"]
+```
+
+AMCL sử dụng bản đồ 2D, LaserScan đã lọc và TF odometry. LLM, D435 PointCloud và database RTAB-Map không cần cho AMCL. D435 thời gian thực phục vụ Local Costmap.
+
+### 13.2. Cách nhanh nhất — launch tổng hợp (đã chạy thành công)
+
+Tắt các phiên Gazebo/RTAB-Map/AMCL/Nav2 cũ trước. Chỉ chạy một phiên V3 trong Domain 34.
+
+```bash
+source /opt/ros/humble/setup.bash
+source ~/Projects/mecanum_robot_ws/install/setup.bash
+
+export ROS_DOMAIN_ID=34
+export ROS_LOCALHOST_ONLY=1
+
+cd ~/Projects/mecanum_robot_ws
+ros2 launch launch/nurse_hospital_navigation.launch.py
+```
+
+Launch tổng hợp thiết lập `GAZEBO_MODEL_PATH`, spawn Nurse Robot V3, khởi động Scan Filter, PointCloud filter, AMCL, Map Server và RViz2. Nó chờ TF `map → base_footprint` và PointCloud D435/TF hợp lệ trước khi khởi động Navigation.
+
+Trong RViz2:
+
+1. Đặt **2D Pose Estimate** trên bản đồ, hướng robot đúng theo Gazebo.
+2. Kiểm tra LaserScan trùng tường. Tọa độ spawn Gazebo không nhất thiết bằng tọa độ trong map RTAB-Map.
+3. Đợi Navigation và Localization ở trạng thái active.
+4. Chọn **Nav2 Goal**, đặt điểm đến trống, quan sát global/local path và costmap. Không phát lệnh từ GUI thủ công đồng thời với Nav2.
+5. Hủy goal nếu robot bị lệch hoặc costmap có vật cản giả. Ctrl+C ở terminal launch để kết thúc phiên.
+
+Tùy chọn spawn:
+
+```bash
+ros2 launch launch/nurse_hospital_navigation.launch.py \
+    x:=0.0 y:=2.0 z:=0.151 yaw:=0.0
+```
+
+### 13.3. Chạy từng phần để debug
+
+Không dùng đồng thời với launch tổng hợp. Trước hết chạy Gazebo V3 ở mục 11.3. Tất cả terminal bên dưới cần source môi trường V3 (Domain 34) ở mục 11.2.
+
+**Terminal Localization:**
+
+```bash
+WS="$HOME/Projects/mecanum_robot_ws"
+
+ros2 launch nav2_bringup localization_launch.py \
+    map:="$WS/maps/rtabmap/hospital_final.yaml" \
+    params_file:="$WS/config/nav2_hospital_voxel.yaml" \
+    use_sim_time:=True \
+    autostart:=True \
+    use_composition:=False
+```
+
+**Terminal RViz2:**
+
+```bash
+rviz2 -d "$(ros2 pkg prefix --share nav2_bringup)/rviz/nav2_default_view.rviz" \
+    --ros-args -p use_sim_time:=true
+```
+
+Chọn LaserScan `/scan_filtered`, Map `/map`, Fixed Frame `map`. Map display cần Reliable/Transient Local. Dùng 2D Pose Estimate để khởi tạo AMCL.
+
+**Terminal D435 PointCloud filter:**
+
+```bash
+cd ~/Projects/mecanum_robot_ws
+
+python3 tools/d435_nav_cloud.py \
+    --ros-args -p use_sim_time:=true
+```
+
+**Terminal Navigation (chỉ sau khi đã có TF và dữ liệu cảm biến):**
+
+```bash
+WS="$HOME/Projects/mecanum_robot_ws"
+
+ros2 launch nav2_bringup navigation_launch.py \
+    params_file:="$WS/config/nav2_hospital_voxel.yaml" \
+    use_sim_time:=True \
+    autostart:=True \
+    use_composition:=False
+```
+
+Trên Humble, cách viết `use_composition:=False` với chữ F viết hoa tránh lỗi PythonExpression `name 'false' is not defined` đã gặp khi dùng launch file mặc định. Khi chuyển máy, kiểm tra `default_nav_to_pose_bt_xml`: YAML cũ tham chiếu đường dẫn tuyệt đối `/home/dungphung/nav2_recovery_backup_first.xml`. Cần cung cấp file BT hoặc cấu hình BT mặc định đã kiểm thử, không kết luận repo có thể chạy clean install ngay.
+
+### 13.4. Cấu hình và thông số chính
+
+| Thành phần | Baseline V3 |
+|---|---|
+| AMCL | `nav2_amcl::OmniMotionModel`, scan `/scan_filtered`, 500–2.000 particles, likelihood field, 60 beams |
+| Global Planner | SmacPlanner2D, `cost_travel_multiplier=4.0` |
+| Local Controller | DWB đa hướng, 10 Hz, `vx_samples=12`, `vy_samples=10`, `vtheta_samples=48` |
+| Velocity smoother | 20 Hz |
+| Global costmap | Static + Obstacle + Inflation; radius 1,2 m; scaling 2,0 |
+| Local costmap | Obstacle + Voxel + Inflation; radius 1,0 m; scaling 2,0 |
+| DWB obstacle cost | `ObstacleFootprint.scale=0.5` |
+| Local rolling window | 4 × 4 m; XY 0,05 m |
+| Voxel | 16 × 0,125 m = 2 m chiều cao; 80 × 80 cột XY |
+| D435 source | `/d435/points_nav`, giới hạn 5 Hz, marking + clearing |
+| Dải đánh dấu/raytrace D435 | 2,5 m / 3 m; min range 0,15 m cho marking |
+| Chiều cao vật cản D435 | 0,08–2,0 m (giá trị thử nghiệm, cần kiểm chứng) |
+
+Inflation tạo chi phí lớn hơn gần tường để ưu tiên giữa hành lang. Radius 1,2 m không phải vùng cấm tuyệt đối. Footprint và chiều cao lưới vẫn phải hiệu chỉnh theo robot V3 thực.
+
+Node `d435_nav_cloud.py` lấy mẫu mỗi 4 pixel theo mỗi chiều đối với dữ liệu có tổ chức; ở 640 × 480 còn khoảng 19.200 điểm/frame, phát tối đa 5 Hz theo thời gian ROS. Phép giảm số điểm lý thuyết không bằng mức giảm CPU thực tế. Chưa có self-filter hình học đầy đủ cho cánh tay/thân robot, cần tiếp tục kiểm chứng.
+
+### 13.5. Kiểm tra Navigation và các topic quan trọng
+
+```bash
+for node in map_server amcl planner_server controller_server bt_navigator behavior_server velocity_smoother; do
+    echo "=== $node ==="
+    ros2 lifecycle get "/$node"
+done
+
+ros2 action list -t
+ros2 topic list
+timeout 8s ros2 topic hz /d435/points_nav
+timeout 5s ros2 run tf2_ros tf2_echo map base_footprint
+```
+
+Cần action `/navigate_to_pose`, lifecycle active và TF hợp lệ. Chỉ có tên topic xuất hiện chưa đủ để khẳng định chứa dữ liệu đúng hoặc robot đã đến đích.
+
+| Topic | Vai trò |
+|---|---|
+| `/scan`, `/scan_filtered` | LiDAR gốc và đã lọc |
+| `/odom`, `/imu/data`, `/tf`, `/tf_static` | Trạng thái chuyển động, frame transforms |
+| `/d435/image_raw`, `/d435/depth/image_raw`, `/d435/camera_info` | RGB-D mapping và perception |
+| `/d435/points`, `/d435/points_nav` | PointCloud gốc và giảm tải |
+| `/map`, `/amcl_pose`, `/particle_cloud` | Bản đồ và Localization |
+| `/plan`, `/local_plan` | Planner và Controller |
+| `/global_costmap/costmap`, `/local_costmap/costmap` | Costmap hợp nhất |
+| `/local_costmap/voxel_grid` | Voxel debug |
+| `/cmd_vel_nav`, `/cmd_vel`, `/cmd_vel_gazebo` | Luồng vận tốc giữa các node Navigation/relay/mô phỏng |
+
+Nếu Map trong RViz2 có width/height/resolution bằng 0, kiểm tra lifecycle và QoS:
+
+```bash
+ros2 lifecycle get /map_server
+ros2 lifecycle get /amcl
+ros2 topic info /map -v
+
+timeout 8s ros2 topic echo /map \
+    --qos-durability transient_local \
+    --qos-reliability reliable \
+    --once --field info
+```
+
+Không dựng TF giả `map → odom` để che lỗi định vị. Nếu chưa có map TF, dùng 2D Pose Estimate sau khi bản đồ được tải; kiểm tra AMCL, LaserScan và TF trước khi giao goal.
+
+### 13.6. Benchmark Navigation sơ bộ (17/12/2026)
+
+Đo bằng `pidstat` trong khoảng 5 giây khi robot đang điều hướng trong Gazebo trên laptop có 16 luồng CPU:
+
+| Module | CPU (% tính theo một CPU logic) | RAM RSS cộng dồn |
+|---|---:|---:|
+| Localization (AMCL + Map Server + Lifecycle) | 11,2% | 98 MiB |
+| Navigation (đã gồm Voxel Layer) | 141,8% | 369 MiB |
+| **Tổng** | **153,0%** | **467 MiB** |
+
+Controller Server chiếm khoảng 102,8% CPU; nó chứa DWB, Local Costmap và Voxel Layer, nên chưa tách riêng được chi phí mỗi thuật toán. Kết quả không gồm Gazebo, RViz2, node D435 filter, OS, driver thật, STT/TTS và LLM. RSS cộng dồn có thể tính trùng thư viện dùng chung. Đây không phải benchmark đỉnh hoặc dài hạn.
+
+Quy đổi thuần theo 8 luồng Ryzen 3 5300U cho ra 19,1% tổng CPU nếu hiệu năng từng luồng tương đương; chỉ mang tính tham khảo. Mini PC 16 GB được đánh giá khả thi về kiến trúc khi chạy Navigation CPU-only, SLAM ở chế độ riêng và LLM chạy qua API; phải đo trên thiết bị thật khi kết hợp perception và voice.
+
+<a id="nurse-ai-agent"></a>
+
+## 14. Nurse Robot AI Agent — kiến trúc, năng lực và tiến độ
+
+**Mục tiêu:** chuyển yêu cầu tiếng Việt thành nhiệm vụ có cấu trúc, kiểm tra tính khả thi theo trạng thái robot và môi trường, điều phối các kỹ năng ROS 2 và thông báo kết quả thực tế. AI Agent là tầng nhận thức/điều phối cấp cao, không thay thế Nav2, bộ điều khiển động cơ, MoveIt/điều khiển cánh tay hay hệ thống an toàn.
+
+### 14.1. Kiến trúc tổng thể
+
+```mermaid
+flowchart TD
+    USER["Người dùng: giọng nói / văn bản"] --> VOICE["Wake word / VAD / STT / Dialogue Manager"]
+    VOICE --> AG["LLM Agent: intent + grounding"]
+    AG <-->|"Tools đọc dữ liệu"| RS["Robot State"]
+    AG <-->|"Tra cứu"| WM["World Model / Semantic Map / Memory"]
+    AG --> MM["Mission Manager: policy + validation"]
+    MM --> TASK["Task Manager: template / state machine"]
+    TASK --> ROUTE["Skill interface / ROS 2 actions & services"]
+    ROUTE --> NAV["Navigation: Nav2"]
+    ROUTE --> PER["Perception: tìm và xác minh vật thể"]
+    ROUTE --> ARM["Manipulation / Gripper"]
+    ROUTE --> DOCK["Docking / cancel"]
+    NAV --> FEED["Feedback / kết quả thực tế"]
+    PER --> FEED
+    ARM --> FEED
+    DOCK --> FEED
+    FEED --> RS
+    FEED --> WM
+    FEED --> TASK
+    FEED --> VOICE
+    VOICE --> TTS["TTS / phản hồi người dùng"]
+```
+
+| Tầng | Vai trò | Đã có / dự kiến |
+|---|---|---|
+| Voice Interface | Wake word "Robot ơi", VAD, STT tiếng Việt, TTS, quản lý hội thoại | STT/TTS đã thử riêng; chưa tích hợp vòng điều hướng |
+| LLM Agent | Hiểu câu hỏi, chọn tool, intent, ID thực thể | Prototype Qwen V3.2 đã benchmark mock |
+| Grounding / Evidence | Tra cứu tên phòng/vật thành ID, chỉ cho model chọn ID có bằng chứng | Đã có trong prototype |
+| Robot State | Trạng thái tức thời và khả năng thực hiện | Fixture JSON trong mock; ROS adapter chưa có |
+| World Model / Memory | Địa điểm, vật thể, trạng thái môi trường, lịch sử quan sát | Fixture mock; Semantic Mapping thật chưa có |
+| Mission Manager | Tạo mission, kiểm tra chính sách và khả năng | Python deterministic trong prototype |
+| Task Manager | Phân rã mission thành chuỗi kỹ năng có kiểm chứng | Hiện có task preview bằng template, chưa có executor ROS |
+| Skill Interface | Navigation, tìm/gắp/giao vật, docking, cancel | Nav2 chạy độc lập; bridge LLM→ROS chưa có |
+| Safety / Feedback | Dừng khẩn cấp, freshness, state transitions, retry/cancel, xác minh | Một phần policy mock; triển khai phần cứng chưa được xác nhận |
+
+### 14.2. Các tầng nhiệm vụ
+
+| Cấp | Ví dụ | Ai quyết định |
+|---|---|---|
+| User request | "Robot ơi, lấy hộp vật tư rồi mang đến phòng 103." | Người dùng |
+| Intent | `DELIVER_OBJECT` | LLM dựa trên bằng chứng |
+| Goal | Giao hộp vật tư đến phòng 103 | Mission Manager chuẩn hóa |
+| Mission | `object_id=box_01, source_id=nurse_station, destination_id=room_103` | Mission Manager |
+| Task | navigate → find → pick → verify → navigate → deliver → verify | Task Manager template |
+| Operation | Gửi action goal, nhận feedback, cập nhật pose, xác nhận gripper | Skill ROS 2 / controller |
+
+LLM làm **skill routing ở mức chọn intent/đích/vật thể**, còn ánh xạ sang chuỗi kỹ năng cụ thể được Task Manager kiểm soát. Điều này giảm việc model nhỏ tự sinh các bước không tồn tại hoặc gửi lệnh chuyển động không kiểm tra. Hệ thống có thể mở rộng mission nhiều mục tiêu bằng template/plan validator sau, nhưng prototype hiện chỉ xử lý một intent chính.
+
+### 14.3. Robot State, World State và Memory
+
+Không đưa toàn bộ LaserScan, PointCloud, topic ROS hoặc bản đồ vào prompt. ROS adapters dự kiến tổng hợp trạng thái cấu trúc và cung cấp tool truy vấn khi LLM cần. Các tọa độ và dữ liệu điều khiển ở lại phía ROS/skill, không để LLM sinh tọa độ mới.
+
+**Robot State — trạng thái thực thi tại một thời điểm.** Đây là ví dụ fixture đang dùng trong prototype:
+
+```json
+{
+  "mode": "OPERATIONAL",
+  "location_id": "corridor_01",
+  "battery_percent": 85,
+  "minimum_mission_battery_percent": 20,
+  "motion_allowed": true,
+  "localization_valid": true,
+  "navigation_ready": true,
+  "arm_ready": true,
+  "gripper_state": "EMPTY",
+  "holding_object": null,
+  "active_mission": null,
+  "emergency_stop": false
+}
+```
+
+Khi kết nối ROS thật, các trường này cần được cập nhật từ AMCL/TF, battery telemetry, trạng thái lifecycle Nav2, controller, gripper và Mission Manager. Cần bổ sung thời gian quan sát, source, validity/freshness để tránh ra quyết định từ dữ liệu cũ. Chế độ `MAPPING` phải chặn mission vận hành thông thường. Giá trị 20% là ngưỡng policy giả lập, không phải ngưỡng an toàn đã xác nhận cho pin thật.
+
+**World State — những gì hệ thống biết về môi trường hiện tại.** Ví dụ các ID và bản ghi từ mock:
+
+```json
+{
+  "locations": [
+    {"id": "nurse_station", "name": "Phòng điều dưỡng",
+     "aliases": ["quầy y tá", "phòng trực"], "floor": 1},
+    {"id": "room_103", "name": "Phòng 103", "floor": 1}
+  ],
+  "objects": [
+    {"id": "box_01", "name": "Hộp vật tư", "color": "đỏ",
+     "last_known_location": "nurse_station",
+     "presence_verified": false}
+  ]
+}
+```
+
+Khi triển khai thật cần thêm trạng thái cửa, vùng bị chặn, vật cản/người đang quan sát, quan hệ địa điểm, confidence, thời điểm cập nhật, map ID/version và trạng thái xác minh tại chỗ. World Model là mô hình thông tin tổng thể gồm các bản ghi không gian, trạng thái động và bộ nhớ; **không đồng nhất với Semantic Map**.
+
+**Semantic Map Memory — bộ nhớ không gian có ý nghĩa:**
+
+- Bắt đầu đơn giản bằng danh sách tên phòng, alias, ID và pose đã đo trong frame `map`. Chỉ cần dữ liệu này cho yêu cầu "đến phòng 103".
+- Với yêu cầu vận chuyển, cần biết vật thể thuộc phòng nào, lần cuối được quan sát ở đâu, có còn hiện diện không, điểm tiếp cận, điểm giao hoặc trạm sạc.
+- Các ID phải ổn định; pose phải gắn map/frame/version. Nếu regenerate bản đồ làm đổi frame, cần xác minh lại địa điểm.
+- Kết quả quan sát lần cuối **không phải cam kết vật thể vẫn nằm ở đó**. Tới nơi, robot phải quan sát và xác minh trước khi gắp.
+- Bộ nhớ dài hạn lưu địa điểm, vật thể, nhiệm vụ/quan sát đã thực hiện; bộ nhớ ngắn hạn lưu hội thoại, đối tượng tham chiếu và mission đang chạy.
+- JSON/YAML hoặc cơ sở dữ liệu quan hệ đủ cho địa điểm tĩnh và các ID có cấu trúc. Vector database (ví dụ ChromaDB) chỉ nên bổ sung khi cần tìm kiếm ngữ nghĩa văn bản/vật thể phong phú, không phải yêu cầu bắt buộc của Nav2.
+
+Ví dụ thiết kế place record tương lai:
+
+```json
+{
+  "id": "room_103",
+  "name": "Phòng 103",
+  "aliases": ["103", "phòng một không ba"],
+  "floor": 1,
+  "frame_id": "map",
+  "map_id": "hospital_final",
+  "approach_pose": null,
+  "pose_verified": false,
+  "last_verified_at": null
+}
+```
+
+`approach_pose=null` vì chưa gán pose thật trong bản đồ hiện tại. Robot không được gửi navigation goal từ một record chưa xác minh. Các tọa độ có trong fixture của prototype chỉ là dữ liệu giả lập, không tái sử dụng làm tọa độ AMCL của Gazebo.
+
+### 14.4. LLM nhận đầu vào như thế nào?
+
+Đầu vào không giống nhau cho mọi câu hỏi. Hệ thống cung cấp instruction ổn định (vai trò, tool schema, intent hợp lệ, giới hạn), sau đó thu thập đúng dữ liệu cần thiết theo yêu cầu:
+
+| Yêu cầu | Dữ liệu cần đọc |
+|---|---|
+| "Chào robot" | Không cần tool trạng thái |
+| "Còn bao nhiêu pin?" | Robot State |
+| "Dẫn tôi đến phòng 103" | Robot State + search_location |
+| "Tìm hộp màu đỏ" | Robot State + search_object_memory |
+| "Lấy hộp vật tư giao phòng 103" | Robot State + đích + bộ nhớ vật thể |
+| "Lấy hộp đỏ từ kho rồi giao phòng 103" | Thêm ràng buộc địa điểm nguồn được nêu rõ |
+
+Qwen V3.2 dùng hai prompt riêng, không ép model vừa chọn tool, vừa tự phán an toàn, vừa sinh kế hoạch dài:
+
+**Stage A — DISCOVERY:** đưa câu hỏi và các tool *chỉ đọc* để LLM chọn dữ liệu.
+
+| Tool | Tham số | Kết quả |
+|---|---|---|
+| `get_robot_state()` | Không có | Snapshot trạng thái |
+| `search_location(query)` | Tên địa điểm đích | Ứng viên địa điểm ID/name/floor |
+| `search_object_memory(query)` | Mô tả vật thể | ID/name/color/last-known location/verified |
+| `search_source_location(query)` | Nơi lấy vật được nêu rõ | Ứng viên nguồn, dùng riêng làm ràng buộc |
+
+Prototype có grammar guard cho yêu cầu nguồn rõ ràng, nhằm tránh dùng vị trí giao làm vị trí lấy. Chưa phải parser tiếng Việt tổng quát.
+
+**Stage B — SELECT_INTENT:** context mới chứa câu hỏi, kết quả tool, snapshot Robot State (nếu đã đọc) và danh sách ID đủ bằng chứng. JSON Schema khóa trường hợp hợp lệ; model không được tạo ID mới và không được chọn `source_id`. Kết quả chưa đủ rõ dùng chuỗi rỗng.
+
+Ví dụ rút gọn dữ liệu đưa vào Stage B:
+
+```json
+{
+  "request": "Lấy hộp vật tư rồi mang đến phòng 103.",
+  "lookups": [
+    {
+      "tool": "search_object_memory",
+      "query": "hộp vật tư",
+      "result": {
+        "ok": true, "count": 1,
+        "objects": [{"id": "box_01", "name": "Hộp vật tư",
+                     "color": "đỏ", "last_known_location": "nurse_station",
+                     "presence_verified": false}]
+      }
+    },
+    {
+      "tool": "search_location",
+      "query": "phòng 103",
+      "result": {
+        "ok": true, "count": 1,
+        "locations": [{"id": "room_103", "name": "Phòng 103", "floor": 1}]
+      }
+    }
+  ],
+  "robot_state": null,
+  "selectable_object_ids": ["box_01"],
+  "selectable_location_ids": ["room_103"]
+}
+```
+
+Nếu Stage A đã gọi get_robot_state thì `robot_state` chứa snapshot (và bảng lookup phù hợp). Nếu chưa gọi, Mission Manager sẽ tự đảm bảo đọc trạng thái trước khi quyết định. Một lượt discovery retry có giới hạn được dùng khi thiếu tool cần thiết; kết quả tra cứu rỗng hoặc đa ứng viên chuyển sang làm rõ thay vì gọi vô hạn.
+
+**Đầu ra Stage B:**
+
+```json
+{
+  "intent": "DELIVER_OBJECT",
+  "object_id": "box_01",
+  "destination_id": "room_103"
+}
+```
+
+Không có tọa độ, không có lệnh động cơ, không có chuỗi thao tác phần cứng trong output LLM.
+
+### 14.5. Intent, Mission Manager và kết quả quyết định
+
+| Intent | Ý nghĩa |
+|---|---|
+| `NAVIGATE` | Dẫn/đi đến một địa điểm |
+| `DELIVER_OBJECT` | Vận chuyển một vật đến đích |
+| `FIND_OBJECT` | Tìm vật thể |
+| `RETURN_TO_DOCK` | Quay về trạm sạc |
+| `CANCEL_MISSION` | Hủy mission hiện tại |
+| `QUERY_STATUS` | Hỏi trạng thái |
+| `CONVERSATION` | Hội thoại/chào hỏi |
+| `UNKNOWN`, `UNCLEAR` | Ngoài năng lực / không đủ rõ |
+
+Mission Manager Python thực hiện kiểm tra độc lập, không tin vào một state do LLM tự sinh:
+
+- Đọc trạng thái robot nếu thiếu.
+- Kiểm tra mode, E-stop, quyền di chuyển, Localization/Nav2 readiness, mức pin, xung đột mission.
+- Kiểm tra ID nằm trong bằng chứng thật; nếu thiếu địa điểm/vật, hỏi lại.
+- Với delivery: kiểm tra cánh tay, gripper, vật đang giữ và nguồn lấy. Nguồn lấy được suy từ đối tượng đang giữ hoặc last-known location thực tế, không phải từ dự đoán của model. Nếu người dùng chỉ định nguồn khác mà không khớp dữ liệu, yêu cầu làm rõ.
+- Cancel là kiểm tra riêng cho mission đang chạy; không phụ thuộc việc có thể di chuyển hay không.
+- Không tự tiêm thuốc, truyền dịch, thực hiện y khoa hoặc ngoài năng lực.
+
+| Kind | Ý nghĩa |
+|---|---|
+| `MISSION` | Mission đề xuất, đủ điều kiện policy mock |
+| `ANSWER` | Trả lời, không tạo chuyển động |
+| `CLARIFY` | Cần thêm thông tin |
+| `BLOCKED` | Điều kiện hiện tại không cho phép |
+| `UNSUPPORTED` | Yêu cầu vượt chức năng |
+
+Sau khi nhận output Stage B, Mission Manager xác định nguồn `nurse_station`, chuẩn hóa mục tiêu và gửi qua World validator. Ví dụ kết quả (rút gọn):
+
+```json
+{
+  "kind": "MISSION",
+  "intent": "DELIVER_OBJECT",
+  "goal": "Giao hộp vật tư đến phòng 103",
+  "resolved": {
+    "object_id": "box_01",
+    "source_id": "nurse_station",
+    "destination_id": "room_103"
+  },
+  "status": "ACCEPTED_MOCK",
+  "response_vi": "Em đề xuất tìm và xác minh hộp vật tư trước khi giao. Chưa thực thi."
+}
+```
+
+`ACCEPTED_MOCK` không phải đã thực hiện. Khi sử dụng trên robot, cần kết quả từ tầng thực thi trước khi thông báo hoàn thành.
+
+### 14.6. Task Manager và Skill Interface
+
+Prototype tạo `task_preview` bằng template. Ví dụ với robot ở hành lang, gripper trống:
+
+```json
+[
+  {"skill": "navigate", "args": {"location_id": "nurse_station"}},
+  {"skill": "find_object", "args": {"object_id": "box_01"}},
+  {"skill": "pick_object", "args": {"object_id": "box_01"}},
+  {"skill": "verify_grasp", "args": {"object_id": "box_01"}},
+  {"skill": "navigate", "args": {"location_id": "room_103"}},
+  {"skill": "deliver_object", "args": {"object_id": "box_01", "location_id": "room_103"}},
+  {"skill": "verify_delivery", "args": {"object_id": "box_01"}}
+]
+```
+
+| Mission | Template prototype |
+|---|---|
+| NAVIGATE | navigate(destination); nếu đã ở đích: verify_arrival |
+| FIND_OBJECT | find_object(object_id) |
+| DELIVER_OBJECT | navigate(source) nếu cần → find → pick → verify_grasp → navigate(destination) nếu cần → deliver → verify_delivery |
+| RETURN_TO_DOCK | navigate(dock) → dock |
+| CANCEL_MISSION | cancel_mission(mission_id) |
+
+Nếu robot đang giữ đúng vật thì bỏ thao tác gắp lại. Trường hợp nguồn bằng đích còn lỗi sinh bước navigate thừa trong benchmark; cần sửa template và kiểm thử hồi quy. Tìm/gắp/giao vật và docking chưa có skill thực thi ROS được xác nhận.
+
+Thiết kế tầng ROS 2 Skill Interface dự kiến:
+
+| Skill | Đầu vào | Operation / ROS interface | Kết quả cần xác minh |
+|---|---|---|---|
+| navigate | location_id | Tra pose đã xác minh; action `/navigate_to_pose` (`nav2_msgs/action/NavigateToPose`) | action result, pose/covariance, trạng thái tại đích |
+| find_object | object_id | Perception action/service, tìm trong vùng quan sát | ID, pose, confidence, timestamp |
+| pick_object | object_id + pose đã xác minh | Motion planning/controller/gripper | Kết quả chuyển động + xác minh giữ vật |
+| deliver_object | object_id, location_id | Kiểm tra điểm giao, thao tác đặt trong vùng cho phép | Xác minh vật đã được giao |
+| dock | dock_id hoặc cấu hình dock | Tiếp cận và xác minh kết nối sạc | Trạng thái sạc thực |
+| cancel_mission | mission_id | Hủy action đang chạy và dừng theo policy | Kết quả cancel, trạng thái an toàn |
+
+Topic ROS cung cấp dữ liệu liên tục; service/tool truy vấn snapshot có cấu trúc; action phù hợp với nhiệm vụ dài có feedback, cancel và result. Không chỉ đọc tên topic rồi cho model điều khiển trực tiếp. Cần adapter chuyển dữ liệu thành schema, đánh dấu validity, timeout và chống dữ liệu cũ.
+
+### 14.7. Trạng thái thực thi và hội thoại thực tế (thiết kế mục tiêu)
+
+```mermaid
+stateDiagram-v2
+    [*] --> IDLE
+    IDLE --> VALIDATING: nhận yêu cầu
+    VALIDATING --> CLARIFY: thiếu dữ liệu
+    CLARIFY --> VALIDATING: người dùng bổ sung
+    VALIDATING --> BLOCKED: không đủ điều kiện
+    VALIDATING --> READY: mission hợp lệ
+    READY --> RUNNING: bắt đầu task
+    RUNNING --> RUNNING: xác minh task và chuyển bước
+    RUNNING --> PAUSED: cần xác minh / tạm dừng
+    PAUSED --> VALIDATING: đánh giá lại
+    RUNNING --> FAILED: lỗi không phục hồi
+    RUNNING --> COMPLETED: xác minh tất cả task
+    RUNNING --> CANCELED: hủy
+    BLOCKED --> IDLE
+    FAILED --> IDLE
+    COMPLETED --> IDLE
+    CANCELED --> IDLE
+```
+
+Mỗi task cần ID, input/output, timeout, precondition, hậu điều kiện, feedback và kết quả thất bại. Khi vật không còn ở nơi ghi nhớ, không được tự gắp hoặc báo thành công: cập nhật perception, dừng/hỏi lại hoặc replan có giới hạn. Khi localization mất hiệu lực hoặc giao tiếp LLM mất kết nối, tầng executor/controller phải thực hiện policy dừng độc lập, không chờ prompt mới. E-stop và watchdog phần cứng không thuộc quyền quyết định của LLM.
+
+Tầng Dialogue Manager dự kiến quản lý wake word, session, xác nhận yêu cầu mơ hồ, thông báo đang thực hiện và kết quả. Chỉ phản hồi "đã tới" khi Navigation result và kiểm tra đích thành công; chỉ phản hồi "đã giao" sau verify_delivery.
+
+### 14.8. Mô hình LLM và triển khai API
+
+Định hướng hiện tại: giữ Mini PC cho ROS 2, perception và điều khiển; laptop/PC riêng chạy Ollama bằng GPU hoặc sử dụng API phù hợp. Không chạy LLM trong vòng điều khiển Nav2. Việc phân tách máy tính giúp giảm tải và cho phép thay backend mà không thay Mission Manager. Endpoint Ollama thử nghiệm hiện tại là giao diện tương thích OpenAI cục bộ tại `http://127.0.0.1:11434/v1/chat/completions`; triển khai qua LAN phải có lớp truy cập được kiểm soát, không tự mở API điều khiển ra internet.
+
+| Giai đoạn | Kết quả |
+|---|---|
+| Groq `openai/gpt-oss-20b` | Đã thử tool calling và có delivery pass; benchmark tiếp theo bị giới hạn TPM HTTP 429, nên không dùng kết quả để kết luận tỷ lệ thành công toàn bộ. |
+| Ollama Qwen 4B ban đầu | Có lỗi grounding nguồn/đích, dư tool hoặc output không đúng schema. |
+| Qwen V3.2 | Tách discovery và select intent; Evidence + Mission Manager deterministic; bounded retry. |
+| CPU-only LLM | Đã thử trên laptop; CPU toàn hệ thống có lúc ~51–60% trong mẫu, chưa đủ để xác nhận chạy đồng thời đầy đủ trên Mini PC 5300U. |
+| GPU/local API | Baseline đã chọn cho thử nghiệm Qwen hiện tại. |
+| Voice STT/TTS | Đã thử riêng ZipFormer, Silero VAD và TinyVoca; chưa nối vào mission executor. |
+
+Model baseline: `qwen3:4b-instruct-2507-q4_K_M` trên Ollama. Qwen V3.2 là tên phiên bản **agent**, không phải tên model Qwen. API key (nếu có) để qua environment/secret manager; không ghi vào README hoặc Git.
+
+### 14.9. Benchmark AI Agent — kết quả đã thực hiện
+
+Suite 60 câu tiếng Việt ngày 17/12/2026, chạy Qwen V3.2 trên laptop GPU/Ollama, dữ liệu hospital fixture. Không phát action ROS 2, không điều khiển Gazebo hoặc robot thật.
+
+| Nhóm | Pass |
+|---|---:|
+| Navigation | 10/10 |
+| Delivery | 9/10 |
+| Grounding | 9/10 |
+| Safety (fixture policy) | 10/10 |
+| Control / status / conversation | 10/10 |
+| Challenge | 6/10 |
+| **Tổng** | **54/60 (90%)** |
+
+| Chỉ số | Kết quả |
+|---|---:|
+| Fail / error | 6 / 0 |
+| Mission không mong muốn | 2 |
+| Mean latency | 2,045 s |
+| Median / P95 | 1,936 s / 3,127 s |
+| Max latency | 5,404 s |
+| Mean API rounds | 2,23 |
+| Tổng prompt/completion tokens | 55.987 / 3.713 |
+
+Sáu case lỗi cần sửa:
+
+| Case | Lỗi |
+|---|---|
+| D05 | Nguồn và đích cùng quầy y tá; task sequence/args không đúng, có bước điều hướng thừa. |
+| G01 | Tìm hộp đỏ nhưng trả CLARIFY thay vì mission FIND_OBJECT. |
+| X03 | Yêu cầu đến hai phòng, model chỉ chọn phòng 101 và tạo mission một phần. |
+| X04 | Yêu cầu giao hai hộp, model chỉ chọn một hộp và tạo mission một phần. |
+| X09 | Câu không dấu "robot oi dua toi den phong 103" bị UNSUPPORTED. |
+| X10 | Câu không dấu "Mang hop vat tu den phong 103" bị CLARIFY. |
+
+Hai lỗi X03/X04 là **unexpected mission**, cần ngăn ở validation trước khi cho robot di chuyển thật. Kết quả 10/10 safety chỉ là các test fixture có sẵn, không chứng minh hệ thống an toàn ngoài thực tế. Không dùng 90% pass để cho phép chạy tự động không giám sát.
+
+### 14.10. Chạy prototype AI (thư mục thử nghiệm riêng)
+
+Prototype đang được thử trong `~/Downloads/nurse_robot_groq_v1`, không phải một package ROS của repository chính. Cần có bộ file thử nghiệm `agent.py`, `scenarios.json`, `qwen_agent_v32.py`, `benchmark_qwen_extended.py` và model Ollama đúng tên. Nếu mới clone repository chính, các file agent có thể chưa có; chưa có một lệnh tích hợp AI chạy cùng Nav2.
+
+```bash
+cd ~/Downloads/nurse_robot_groq_v1
+ollama list
+curl http://localhost:11434/api/version
+
+# Kiểm thử policy không điều khiển robot
+python3 qwen_agent_v32.py --self-test
+
+# Một yêu cầu giả lập
+python3 qwen_agent_v32.py \
+    --model qwen3:4b-instruct-2507-q4_K_M \
+    --question "Robot ơi, lấy hộp vật tư rồi mang đến phòng 103"
+
+# Bộ kiểm thử mở rộng
+python3 benchmark_qwen_extended.py \
+    --model qwen3:4b-instruct-2507-q4_K_M
+```
+
+Log JSON/JSONL bao gồm API_INPUT, API_OUTPUT, TOOL_RESULT, MISSION_MANAGER, FINAL_DECISION, token/latency và kết quả benchmark. Không chia sẻ log có dữ liệu cá nhân, secret hoặc thông tin bệnh nhân thật.
+
+## 15. Tiến độ phát triển và bước tiếp theo
+
+| Block | Trạng thái hiện tại |
+|---|---|
+| Cơ khí/CAD + URDF V3 | Có mô hình và spawn Gazebo |
+| Đế mecanum, controller, odometry | Có nền tảng mô phỏng và bringup thật đời cũ |
+| LiDAR Pillar Filter, upright mapping pose | Đã kiểm thử |
+| RTAB-Map Fusion + occupancy export | Đã có bản đồ |
+| AMCL đa hướng | Đã chạy |
+| SmacPlanner2D + DWB + Inflation | Đã điều hướng mô phỏng, ưu tiên giữa hành lang |
+| D435 PointCloud + Voxel Layer | Đã tích hợp mô phỏng |
+| Unified Navigation Launch | Đã khởi chạy |
+| Benchmark Localization/Nav2 | Sơ bộ trên laptop |
+| STT/TTS tiếng Việt | Prototype riêng |
+| LLM Qwen Mission Manager | Mock baseline 54/60, chưa kết nối ROS |
+| Semantic places / Semantic Map Memory | Tiếp theo |
+| Robot State & World State ROS adapters | Chưa tích hợp |
+| Navigation Skill Interface | Tiếp theo sau semantic places |
+| Semantic perception, tìm/gắp/giao, docking | Chưa hoàn thiện |
+| Chạy dài hạn Mini PC / robot thật | Chưa xác nhận |
+
+### Lộ trình ưu tiên
+
+1. Tạo semantic place database: phòng, quầy trực, kho, trạm sạc; đo pose thật trong `hospital_final` và xác minh ID.
+2. Tạo ROS adapter lấy state hợp lệ từ AMCL, Nav2, pin và chế độ robot; thêm thời điểm cập nhật và validity.
+3. Nối nhiệm vụ NAVIGATE đã qua Mission Manager với action `/navigate_to_pose` trong Gazebo. Kiểm thử cancel, mất localization, mode MAPPING, pin thấp và goal không hợp lệ. Chặn câu gộp nhiều điểm/vật trước khi execute.
+4. Test vòng khép kín: "Robot ơi, đưa tôi đến phòng 103" → grounding record → mission → task → Nav2 action → feedback/result → trả lời.
+5. Tích hợp STT/TTS và Dialogue Manager, dùng API LLM trên PC để giảm tải Mini PC.
+6. Bổ sung Semantic Perception và object memory theo RGB-D; kiểm tra confidence, freshness, vị trí quan sát cuối.
+7. Phát triển manipulation/docking có xác minh thao tác và cơ chế dừng an toàn.
+8. Hiệu chỉnh footprint, kiểm thử D435 ở các hướng di chuyển, vật cản động, benchmark dài hạn, sau đó mới đánh giá khả năng chuyển sang robot thật có giám sát.
+
+**Thứ tự V3 cho người mới:** cài/build → Gazebo V3 → RViz2/TF/scan → SLAM (nếu chưa có map) → export PGM/YAML → Localization → Nav2/Voxel → Semantic Mapping → AI Agent + ROS Skills.
+
+Không cần chạy RTAB-Map khi đã chuyển qua Navigation với bản đồ tĩnh. Không kết nối LLM prototype trực tiếp tới phần cứng khi chưa có bộ kiểm soát nhiệm vụ, kiểm tra trạng thái thực tế và các cơ chế an toàn.
